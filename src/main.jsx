@@ -7,6 +7,7 @@ import { LibraryProvider } from './context/LibraryContext';
 import { ProfilesProvider } from './context/ProfilesContext';
 import { KNOWN_ROUTES } from './lib/site';
 import './styles.css';
+import './theme-v2.css';
 
 /**
  * Sur GitHub Pages en site de projet, l'app vit sous /<repo>/.

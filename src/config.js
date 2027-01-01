@@ -12,6 +12,19 @@ export const FLUXORA_BASE = 'https://fluxora.sbs';
 export const FLUXORA_PK = 'KTFx4Am1dDLHnHmfmEy2RWqvioKfTd';
 
 export const SITE_NAME = 'ORION';
+
+/**
+ * « À la une » : titres imposés dans le carrousel d'accueil, dans cet ordre.
+ * Vérifiés sur TMDB (backdrop + poster disponibles) :
+ *   La Cage — série de Franck Gastambide & Sylvain Caron (2024)
+ */
+export const FEATURED = [
+  { type: 'tv', id: 230003, label: 'La Cage' },
+  { type: 'movie', id: 671, label: 'Harry Potter à l\'école des sorciers' },
+  { type: 'movie', id: 1170608, label: 'Dune : Troisième partie' },
+  { type: 'movie', id: 1003596, label: 'Avengers : Doomsday' },
+  { type: 'movie', id: 969681, label: 'Spider-Man : Brand New Day' },
+];
 export const DEFAULT_LANG = 'fr-FR';
 
 /**

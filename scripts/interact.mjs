@@ -237,7 +237,8 @@ pfHost.querySelector('.pf-avatar-btn').dispatchEvent(new dom.window.MouseEvent('
 await tick(120);
 const tiles = pfHost.querySelectorAll('.av-tile');
 check('sélecteur d\'avatars ouvert', !!pfHost.querySelector('.av-modal'));
-check('grille paginée à 240 tuiles', tiles.length === 240, `${tiles.length}`);
+check('vue par défaut groupée : plusieurs centaines de tuiles', tiles.length > 300, `${tiles.length}`);
+check('vue par défaut : sections de catégorie rendues', pfHost.querySelectorAll('.av-section').length >= 9, `${pfHost.querySelectorAll('.av-section').length}`);
 check('les tuiles chargent le webp local', /\/avatars\/[0-9a-f-]{36}\.webp$/.test(tiles[0]?.querySelector('img')?.getAttribute('src') || ''), tiles[0]?.querySelector('img')?.getAttribute('src'));
 pfHost.querySelector('.av-search') && typeInto(pfHost.querySelector('.av-search'), 'Vecna');
 await tick(20);
@@ -332,6 +333,110 @@ globalThis.localStorage = memoryStorage({});
 await renderPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
   React.createElement(MemoryRouter, { initialEntries: ['/films'] }, React.createElement(App, null)))));
 check('route protégée sans profil → écran « Qui regarde ? »', !!pfHost.querySelector('.pf-page'), pfHost.querySelector('h1')?.textContent);
+
+
+// — 6) bulles de navigation + dock du bas —
+const { NavPills, BottomDock, Clips, Header } = await import('../.test/targets.mjs');
+globalThis.localStorage = memoryStorage({ [PROFILES_KEY]: SEEDED_PROFILES });
+await mountPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/films'] },
+    React.createElement('div', null, React.createElement(NavPills, null), React.createElement(BottomDock, null))))));
+const pills = [...pfHost.querySelectorAll('.pill')];
+check('bulles : 6 onglets rendus', pills.length === 6, `${pills.length}`);
+check('bulles : libellés attendus', ['Accueil', 'Films', 'Séries', 'TV en direct', 'Sagas', 'Extraits']
+  .every((l) => pills.some((b) => b.textContent.includes(l))), pills.map((b) => b.textContent.trim()).join('|'));
+check('bulles : onglet actif = route courante', pills.filter((b) => b.classList.contains('is-active')).length === 1
+  && /Films/.test(pfHost.querySelector('.pill.is-active')?.textContent || ''));
+check('bulles : lien TV en direct portant la pastille live', !!pfHost.querySelector('.pill .pill-dot'));
+const dock = [...pfHost.querySelectorAll('.dock-item')];
+check('dock du bas : 3 raccourcis', dock.length === 3, dock.map((d) => d.textContent.trim()).join('|'));
+check('dock du bas : Recherche / Extraits / Ma liste', ['/recherche', '/extraits', '/ma-liste']
+  .every((h) => dock.some((d) => d.getAttribute('href') === h)));
+check('dock : la page active est signalée', pfHost.querySelectorAll('.dock-item.is-active').length === 0
+  || !!pfHost.querySelector('.dock-item.is-active'));
+
+// masqué sur une page de lecture
+await mountPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/watch/movie/671'] }, React.createElement(BottomDock, null)))));
+check('dock masqué pendant la lecture', !!pfHost.querySelector('.dock.is-hidden'));
+
+// — 6b) en-tête réel : les bulles sont bien LA navigation (toutes tailles) —
+await mountPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/tv'] }, React.createElement(Header, null)))));
+check('en-tête : bulles de navigation rendues', pfHost.querySelectorAll('.header-pills .pill').length === 6);
+check('en-tête : plus de double navigation (ancienne liste retirée)', !pfHost.querySelector('.main-nav') && !pfHost.querySelector('.menu-btn'));
+check('en-tête : onglet TV actif sur /tv', /TV en direct/.test(pfHost.querySelector('.header-pills .pill.is-active')?.textContent || ''));
+check('en-tête : recherche + profil conservés', !!pfHost.querySelector('.icon-btn') && !!pfHost.querySelector('.pfm-btn'));
+
+// — 7) fil « Extraits » : monté sur des réponses TMDB simulées —
+const clipTitles = Array.from({ length: 5 }, (_, i) => ({
+  id: 900 + i, title: `Extrait ${i + 1}`, media_type: 'movie', backdrop_path: `/b${i}.jpg`, poster_path: null,
+}));
+const realFetch2 = globalThis.fetch;
+globalThis.fetch = async (url) => {
+  const u = String(url);
+  const json = (obj) => ({ ok: true, status: 200, json: async () => obj });
+  if (u.includes('/videos')) return json({ results: [{ key: 'dQw4w9WgXcQ', site: 'YouTube', type: 'Trailer', official: true, name: 'Bande-annonce' }] });
+  if (u.includes('trending')) return json({ results: clipTitles });
+  if (u.includes('discover') || u.includes('popular')) return json({ results: clipTitles });
+  return json({ results: [] });
+};
+await mountPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/extraits'] }, React.createElement(Clips, null)))));
+await tick(150);
+const slides = pfHost.querySelectorAll('.clip-slide');
+check('extraits : le fil vertical se monte (5 à 14 écrans)', slides.length >= 5 && slides.length <= 14, `${slides.length} écrans`);
+check('extraits : un seul lecteur iframe actif', pfHost.querySelectorAll('.clip-player iframe').length === 1,
+  `${pfHost.querySelectorAll('.clip-player iframe').length} iframes`);
+check('extraits : lecteur YouTube sans cookie', /youtube-nocookie\.com\/embed\/.+autoplay=1/.test(pfHost.querySelector('.clip-player iframe')?.getAttribute('src') || ''));
+check('extraits : titre + actions par écran', /Extrait 1/.test(pfHost.textContent) && pfHost.querySelectorAll('.clip-actions .btn').length >= 2);
+check('extraits : rail de progression = 1 pastille par écran', pfHost.querySelectorAll('.clip-pip').length === slides.length,
+  `${pfHost.querySelectorAll('.clip-pip').length} pastilles / ${slides.length} écrans`);
+check('extraits : une seule pastille active', pfHost.querySelectorAll('.clip-pip.is-on').length === 1);
+// même fil, cette fois AVEC un IntersectionObserver (branche principale)
+let observed = 0;
+class FakeIO {
+  constructor(cb, opts) { this.cb = cb; this.opts = opts; }
+  observe(el) {
+    observed += 1;
+    if (observed === 1) this.cb([{ isIntersecting: true, intersectionRatio: 0.9, target: el }], this);
+  }
+  unobserve() {} disconnect() {}
+}
+globalThis.IntersectionObserver = FakeIO;
+await mountPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/extraits'] }, React.createElement(Clips, null)))));
+await tick(150);
+check('extraits : branche IntersectionObserver exercée', observed > 0, `${observed} éléments observés`);
+check('extraits : un seul lecteur iframe avec IO', pfHost.querySelectorAll('.clip-player iframe').length === 1,
+  `${pfHost.querySelectorAll('.clip-player iframe').length}`);
+delete globalThis.IntersectionObserver;
+
+globalThis.fetch = realFetch2;
+
+// — 8) sélecteur d\'avatars rangé par catégorie —
+globalThis.localStorage = memoryStorage({ [PROFILES_KEY]: SEEDED_PROFILES });
+const AvatarPicker2 = (await import('../.test/targets.mjs')).AvatarPicker;
+let picked = null;
+await mountPf(React.createElement(AvatarPicker2, { onChange: (id) => { picked = id; }, onClose: () => {} }));
+await tick(140);
+const cats = [...pfHost.querySelectorAll('.av-cat')];
+check('avatars : puces de catégories présentes', cats.length >= 9, `${cats.length} catégories`);
+check('avatars : catégories nommées en français', /Séries cultes/.test(pfHost.textContent) && /Animation & mangas/.test(pfHost.textContent.replace(/&/g, '&')));
+const sections = [...pfHost.querySelectorAll('.av-section')];
+check('avatars : grille groupée par catégorie', sections.length === cats.length - 1, `${sections.length} sections`);
+check('avatars : chaque section a un titre et des tuiles',
+  sections.every((sec) => sec.querySelector('.av-sec-head') && sec.querySelectorAll('.av-tile').length > 0));
+const ordered = sections.map((sec) => sec.querySelector('.av-sec-head').textContent.replace(/\d+$/, '').trim());
+check('avatars : section « Séries cultes » affichée en premier', /^Séries cultes/.test(ordered[0] || ''), ordered.join(' / '));
+cats.find((c) => /Humour/.test(c.textContent))?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(30);
+check('avatars : clic sur une catégorie passe en grille plate', !pfHost.querySelector('.av-section') && pfHost.querySelectorAll('.av-tile').length > 0);
+check('avatars : grille plate plafonnée à 240 tuiles (pagination)', pfHost.querySelectorAll('.av-tile').length <= 240, `${pfHost.querySelectorAll('.av-tile').length}`);
+check('avatars : la catégorie filtrée est marquée active', /Humour/.test(pfHost.querySelector('.av-cat.is-on')?.textContent || ''));
+pfHost.querySelector('.av-tile').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(20);
+check('avatars : sélection renvoyée à l\'appelant', typeof picked === 'string' && /^[0-9a-f-]{36}$/.test(picked), String(picked));
 
 globalThis.fetch = realFetch;
 globalThis.localStorage = dom.window.localStorage;

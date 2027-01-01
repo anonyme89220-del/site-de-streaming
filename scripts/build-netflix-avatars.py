@@ -8,13 +8,17 @@ Sorties: public/avatars/<uuid>.webp         (vignettes 160px, ~5 Ko pièce)
 
 Usage : python3 scripts/build-netflix-avatars.py [max]
 """
-import json, os, re, sys, io, time
+import json, os, re, sys, io, time, collections
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'scripts', 'data', 'netflix-catalog-raw.json')
+CATS = os.path.join(ROOT, 'scripts', 'data', 'avatar-categories.json')
+CAT_ORDER = ['Séries cultes', 'Animation & mangas', 'Science-fiction & fantastique', 'Humour',
+             'Enfants & famille', 'Blockbusters & films', 'Musique & pop', 'Nature & documentaires',
+             'Classiques Netflix']
 OUT_DIR = os.path.join(ROOT, 'public', 'avatars')
 OUT_JSON = os.path.join(ROOT, 'public', 'data', 'netflix-avatars.json')
 OUT_DEFAULTS = os.path.join(ROOT, 'src', 'data', 'default-avatars.json')
@@ -26,6 +30,8 @@ raw = json.load(open(RAW, encoding='utf-8'))
 images = raw['images']
 
 # 1) on ne garde que les avatars qui ont un NOM et une image (sinon aucune utilité UI)
+cats = json.load(open(CATS, encoding='utf-8'))
+unmatched = set()
 rows = []
 seen = set()
 for show, entries in raw['shows'].items():
@@ -37,10 +43,16 @@ for show, entries in raw['shows'].items():
         if uid in seen or uid not in images:
             continue
         seen.add(uid)
-        rows.append({'id': uid, 'name': e['name'], 'show': show, 'locale': locale,
+        cat = cats.get(show)
+        if cat is None:
+            unmatched.add(show)
+            cat = 'Séries cultes'
+        rows.append({'id': uid, 'name': e['name'], 'show': show, 'category': cat, 'locale': locale,
                      'region': region, 'seriesId': series, 'url': images[uid]})
 rows = rows[:LIMIT]
 print(f'{len(rows)} avatars nommés avec image CDN', flush=True)
+if unmatched:
+    print('⚠ séries sans catégorie (repli « Séries cultes ») :', ', '.join(sorted(unmatched)))
 
 UA = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36'}
 fail = []
@@ -80,6 +92,8 @@ json.dump([r for r in kept if r['show'] == 'Netflix Classic Icons'] or kept[:24]
 
 total = sum(os.path.getsize(os.path.join(OUT_DIR, f)) for f in os.listdir(OUT_DIR) if f.endswith('.webp'))
 shows = sorted({r['show'] for r in kept})
+by_cat = collections.Counter(r['category'] for r in kept)
+print('catégories :', ', '.join(f'{c} {by_cat[c]}' for c in CAT_ORDER if by_cat[c]))
 print(f'✓ {len(kept)} avatars · {len(shows)} séries · {total/1e6:.1f} Mo sur disque')
 print(f'✓ {OUT_JSON} ({os.path.getsize(OUT_JSON)/1024:.0f} Ko)')
 if fail:

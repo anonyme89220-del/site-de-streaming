@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import Header from './Header';
 import Footer from './Footer';
 import ErrorBoundary from './ErrorBoundary';
+import BottomDock from './BottomDock';
 import { useProfiles } from '../context/ProfilesContext';
 
 export default function Layout() {
@@ -22,6 +23,7 @@ export default function Layout() {
         </ErrorBoundary>
       </main>
       <Footer />
+      <BottomDock />
     </div>
   );
 }

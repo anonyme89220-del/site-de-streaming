@@ -6,7 +6,7 @@ import { LibraryProvider } from '../src/context/LibraryContext';
 import { ProfilesProvider } from '../src/context/ProfilesContext';
 import { memoryStorage } from './test-seed.mjs';
 
-const routes = ['/', '/films', '/series', '/tv', '/sagas', '/ma-liste', '/recherche?q=dune', '/title/movie/27205', '/watch/movie/27205', '/tv/watch/france-2-hd-b', '/profils', '/nope'];
+const routes = ['/', '/films', '/series', '/tv', '/sagas', '/ma-liste', '/recherche?q=dune', '/title/movie/27205', '/watch/movie/27205', '/tv/watch/france-2-hd-b', '/profils', '/extraits', '/nope'];
 // Profil déjà choisi : sinon Layout redirige tout vers /profils et on ne testerait que l'écran d'accueil.
 globalThis.localStorage = memoryStorage();
 

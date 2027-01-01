@@ -90,6 +90,8 @@ const watchTitle = window.document.querySelector('.watch-title')?.textContent ||
 console.log('\n--- résultat dans le navigateur simulé ---');
 console.log('taille du DOM       :', len, 'octets');
 console.log('titre à la une      :', title || '(aucun)');
+const une = [...window.document.querySelectorAll('.hero-tab')].map((b) => b.textContent.trim());
+console.log('puces de la une     :', une.join(' · ') || '(aucune)');
 console.log('cartographies       :', cards, 'cartes ·', window.document.querySelectorAll('.media-rail').length, 'rails');
 console.log('rangées             :', rows.join(' | ') || '(aucune)');
 console.log('chaînes TV          :', tiles, 'tuiles ·', logos, 'logos réels ·', badges, 'badges');
@@ -121,5 +123,13 @@ const ok = process.env.ORION_NO_PROFILE
     : ROUTE
       ? len > 8000 && (cards > 0 || tiles > 0) && !crash && errors.length === 0
       : len > 20000 && cards > 20 && tiles > 0 && !crash && errors.length === 0;
+// « à la une » : les cinq titres demandés doivent ouvrir le carrousel
+if (!ROUTE && !process.env.ORION_NO_PROFILE) {
+  const wanted = ['La Cage', 'Harry Potter', 'Dune', 'Avengers', 'Spider-Man'];
+  const head = une.slice(0, 5).join(' | ');
+  const miss = wanted.filter((w) => !head.includes(w));
+  console.log(miss.length ? `⚠ titres attendus absents de la une : ${miss.join(', ')}` : '✓ la une = La Cage · Harry Potter · Dune · Avengers · Spider-Man');
+  if (miss.length) ok = false;
+}
 console.log(`\n${ok ? '✅ Le site en ligne s’affiche correctement' : '❌ Le site en ligne ne s’affiche pas'}`);
 process.exit(ok ? 0 : 1);

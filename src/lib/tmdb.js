@@ -83,6 +83,31 @@ export const getDetails = (type, id, append = '') =>
 
 export const getCollection = (id) => tmdb(`/collection/${id}`);
 
+/**
+ * Extraits (bandes-annonces) : pour une liste de titres, récupère en parallèle la
+ * première vidéo YouTube « Trailer/Teaser » officielles. Les titres sans extrait
+ * sont simplement omis.
+ */
+export async function getClips(items = [], limit = 14) {
+  const picks = items.filter((i) => i && (i.media_type === 'movie' || i.media_type === 'tv')).slice(0, limit + 6);
+  const settled = await Promise.all(picks.map(async (item) => {
+    const type = typeOf(item);
+    try {
+      const data = await tmdb(`/${type}/${item.id}/videos`);
+      const vids = (data.results || []).filter((v) => v.site === 'YouTube');
+      const clip =
+        vids.find((v) => v.type === 'Trailer' && v.official) ||
+        vids.find((v) => v.type === 'Trailer') ||
+        vids.find((v) => v.type === 'Teaser') ||
+        vids.find((v) => v.type === 'Clip');
+      return clip ? { ...item, clipKey: clip.key, clipName: clip.name } : null;
+    } catch {
+      return null;
+    }
+  }));
+  return settled.filter(Boolean).slice(0, limit);
+}
+
 export const multiSearch = (query, page = 1) =>
   tmdb('/search/multi', { query, page, include_adult: false });
 

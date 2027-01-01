@@ -5,7 +5,7 @@
  * racine d'un domaine que sous https://user.github.io/<repo>/. Une URL absolue
  * « /avatars/x.webp » casserait donc le site de projet — d'où assetUrl().
  */
-export const KNOWN_ROUTES = ['films', 'series', 'tv', 'sagas', 'recherche', 'ma-liste', 'title', 'watch', 'profils'];
+export const KNOWN_ROUTES = ['films', 'series', 'tv', 'sagas', 'recherche', 'ma-liste', 'title', 'watch', 'profils', 'extraits'];
 
 let cached = null;
 

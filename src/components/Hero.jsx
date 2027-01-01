@@ -111,16 +111,18 @@ export default function Hero({ slides = [], genres = [] }) {
             <button onClick={() => go(1)} aria-label="Suivant"><ChevronRight size={20} /></button>
           </div>
 
-          <div className="hero-index" role="tablist" aria-label="Contenus à la une">
-            {slides.map((s, i) => (
+          <div className="hero-switch" role="tablist" aria-label="Contenus à la une">
+            {slides.map((sl, i) => (
               <button
-                key={s.id}
+                key={sl.id}
+                type="button"
                 role="tab"
                 aria-selected={i === index}
-                className={`hero-dot ${i === index ? 'is-active' : ''}`}
+                className={`hero-tab ${i === index ? 'is-on' : ''}`}
                 onClick={() => { setIndex(i); setProgress(0); }}
-                title={titleOf(s)}
+                title={titleOf(sl)}
               >
+                {sl.label || titleOf(sl)}
                 {i === index && <span className="hero-dot-fill" style={{ transform: `scaleX(${progress})` }} />}
               </button>
             ))}

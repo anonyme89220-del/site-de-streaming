@@ -52,6 +52,12 @@ const ROUTES = {
   '/movie/popular': { results: Array.from({ length: 12 }, (_, i) => movie(100 + i, `Populaire ${i}`)) },
   '/tv/popular': { results: Array.from({ length: 8 }, (_, i) => serie(200 + i, `Série ${i}`)) },
   '/movie/top_rated': { results: Array.from({ length: 6 }, (_, i) => movie(300 + i, `Culte ${i}`)) },
+  // « À la une » : les cinq titres imposés, avec leur intitulé réel TMDB
+  '/tv/230003': { ...serie(230003, 'La Cage') },
+  '/movie/671': { ...movie(671, "Harry Potter à l'école des sorciers") },
+  '/movie/1170608': { ...movie(1170608, 'Dune : Troisième partie') },
+  '/movie/1003596': { ...movie(1003596, 'Avengers : Doomsday') },
+  '/movie/969681': { ...movie(969681, 'Spider-Man : Brand New Day') },
   '/genre/movie/list': { genres: [{ id: 28, name: 'Action' }, { id: 12, name: 'Aventure' }] },
   '/genre/tv/list': { genres: [{ id: 18, name: 'Drame' }] },
 };
@@ -123,7 +129,16 @@ check('rangée « Films populaires » présente', [...home.host.querySelectorAll
 check('rail de chaînes TV à la une (5 sélectionnées)', home.host.querySelectorAll('.channel-rail .ch-card').length === 5, `${home.host.querySelectorAll('.channel-rail .ch-card').length}`);
 check('au moins un vrai logo affiché dans le rail', !!home.host.querySelector('.ch-logo.has-img img'));
 check('masques de bord présents sur les rails', home.host.querySelectorAll('.rail-fade').length >= 2);
-check('carrousel : points + flèches du héro', !!home.host.querySelector('.hero-nav') && home.host.querySelectorAll('.hero-dot').length === 3);
+check('carrousel : puces nommées + flèches du héro', !!home.host.querySelector('.hero-nav')
+  && home.host.querySelectorAll('.hero-tab').length >= 5, `${home.host.querySelectorAll('.hero-tab').length} puces`);
+const uneLabels = [...home.host.querySelectorAll('.hero-tab')].slice(0, 5).map((b) => b.textContent.trim());
+const EXPECTED_UNE = ['La Cage', "Harry Potter à l'école des sorciers", 'Dune : Troisième partie', 'Avengers : Doomsday', 'Spider-Man : Brand New Day'];
+check('à la une : les 5 titres demandés ouvrent le carrousel, dans l’ordre',
+  JSON.stringify(uneLabels) === JSON.stringify(EXPECTED_UNE), uneLabels.join(' | '));
+check('à la une : « La Cage » (Gastambide) en premier', uneLabels[0] === 'La Cage', uneLabels[0]);
+check('à la une : les titres imposés passent avant les tendances',
+  !uneLabels.slice(0, 5).includes('Dune') && /Dune/.test([...home.host.querySelectorAll('.hero-tab')].slice(5).map((b) => b.textContent).join('|')),
+  uneLabels.join(' | '));
 check('filtre anti-crash : aucun message d’erreur affiché', !home.host.querySelector('.crash-screen'));
 
 // navigation interne : un rail vide qui se remplit = le bug

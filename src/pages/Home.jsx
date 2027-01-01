@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame, Film, Tv, Sparkles, Clapperboard, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import Hero from '../components/Hero';
 import MediaRow from '../components/MediaRow';
 import ChannelRail from '../components/ChannelRail';
 import { useLibrary } from '../context/LibraryContext';
-import { getTrending, getNowPlaying, getPopularMovies, getPopularTV, getTopRated, getGenres } from '../lib/tmdb';
+import { typeOf } from '../lib/tmdb';
+import { getTrending, getNowPlaying, getPopularMovies, getPopularTV, getTopRated, getGenres, getDetails, getClips } from '../lib/tmdb';
+import { FEATURED } from '../config';
 import { getAllChannels } from '../lib/fluxora';
 
 export default function Home() {
@@ -16,6 +18,8 @@ export default function Home() {
   const [best, setBest] = useState([]);
   const [genres, setGenres] = useState({ movie: [], tv: [] });
   const [channels, setChannels] = useState([]);
+  const [featured, setFeatured] = useState([]);
+  const [clips, setClips] = useState([]);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
   const { progress, favChannels } = useLibrary();
@@ -38,9 +42,21 @@ export default function Home() {
         setMovies(mv.results || []);
         setSeries(tv.results || []);
         setGenres(g);
+
+        // « À la une » : les titres imposés passent devant les tendances.
+        const heads = await Promise.all(FEATURED.map((f) => getDetails(f.type, f.id).catch(() => null)));
+        if (alive) setFeatured(heads.filter(Boolean).map((d, i) => ({
+            ...d,
+            media_type: FEATURED[i]?.type || d.media_type || 'movie',
+            label: FEATURED[i]?.label,
+          })));
         // le catalogue TV (10 pages) ne doit pas retarder l'affichage du héro
         getTopRated('movie', 1).then((d) => alive && setBest(d.results || [])).catch(() => {});
         getAllChannels({ force: reload > 0 }).then((ch) => { if (alive) setChannels(ch); }).catch(() => {});
+        // Les extraits demandent 14 requêtes vidéos : après l'affichage, jamais avant.
+        getClips([...(t.results || []), ...(mv.results || [])], 10)
+          .then((c) => { if (alive) setClips(c); })
+          .catch(() => {});
       } catch {
         if (alive) setError(true);
       }
@@ -48,6 +64,15 @@ export default function Home() {
     return () => { alive = false; };
   }, [reload]);
 
+  const hero = useMemo(() => {
+    const seen = new Set();
+    return [...featured, ...trending].filter((x) => {
+      const k = `${typeOf(x)}-${x.id}`;
+      if (seen.has(k) || !x.backdrop_path) return false;
+      seen.add(k);
+      return true;
+    }).slice(0, 8);
+  }, [featured, trending]);
   const ranked = useMemo(() => trending.slice(0, 10), [trending]);
   const picks = useMemo(() => {
     const wanted = ['tf1-fhd-b', 'france-2-hd-b', 'm6-fhd-b', 'arte-fhd-s', 'canal-fhd-b', 'france-3-hd-b', 'w9-hd-b', 'c8-hd-b', 'bein-sports-1-fhd-b', 'rmc-sport-1-fhd-b', 'euronews', 'france-5-c'];
@@ -59,7 +84,7 @@ export default function Home() {
 
   return (
     <div className="page home-page">
-      <Hero slides={trending} genres={genres} />
+      <Hero slides={hero} genres={genres} />
 
       {error && (
         <div className="notice">
@@ -76,20 +101,22 @@ export default function Home() {
         <MediaRow title="Tendances cette semaine" subtitle="En ce moment" items={ranked} ranked />
         <MediaRow title="Dernières sorties" subtitle="Fraîchement arrivés" items={nowPlaying} type="movie" viewAll="/films?sort=recent" />
 
-        <section className="quick-links">
-          {[
-            { to: '/films', icon: Film, label: 'Films', hint: 'Catalogue complet' },
-            { to: '/series', icon: Clapperboard, label: 'Séries', hint: 'Saisons & épisodes' },
-            { to: '/tv', icon: Tv, label: 'TV en direct', hint: `${channels.length || 999} chaînes` },
-            { to: '/sagas', icon: Sparkles, label: 'Sagas', hint: 'Collections iconiques' },
-          ].map(({ to, icon: Icon, label, hint }) => (
-            <Link key={to} to={to} className="quick-card">
-              <Icon size={20} />
-              <div><strong>{label}</strong><span>{hint}</span></div>
-              <Flame size={16} className="quick-spark" />
-            </Link>
+        <section className="genre-strip" aria-label="Par genre">
+          <span className="genre-strip-label">Par ambiance</span>
+          {(genres.movie || []).slice(0, 10).map((g) => (
+            <Link key={g.id} to={`/films?genre=${g.id}`} className="genre-chip">{g.name}</Link>
           ))}
         </section>
+
+        {clips.length > 0 && (
+          <MediaRow
+            title="Extraits du moment"
+            subtitle="Bandes-annonces"
+            items={clips}
+            viewAll="/extraits"
+            actions={<Link to="/extraits" className="text-link">Tout parcourir</Link>}
+          />
+        )}
 
         <MediaRow title="Films populaires" items={movies} type="movie" viewAll="/films" />
 

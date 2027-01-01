@@ -1,19 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Search, Menu, X, Bookmark, Sparkles, ArrowRight } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Search, X, Bookmark, Sparkles, ArrowRight } from 'lucide-react';
 import { useLibrary } from '../context/LibraryContext';
 import { multiSearch, titleOf, typeOf, yearOf, img } from '../lib/tmdb';
 import { getAllChannels } from '../lib/fluxora';
 import ChannelLogo from './ChannelLogo';
 import ProfileMenu from './ProfileMenu';
-
-const NAV = [
-  { to: '/', label: 'Accueil', end: true },
-  { to: '/films', label: 'Films' },
-  { to: '/series', label: 'Séries' },
-  { to: '/tv', label: 'TV en direct', live: true },
-  { to: '/sagas', label: 'Sagas' },
-];
+import NavPills from './NavPills';
 
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
@@ -21,7 +14,6 @@ export default function Header() {
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState(null);
   const [channelHits, setChannelHits] = useState([]);
-  const [mobile, setMobile] = useState(false);
   const inputRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -36,7 +28,6 @@ export default function Header() {
 
   useEffect(() => {
     setOpen(false);
-    setMobile(false);
     setQuery('');
   }, [location.pathname, location.search]);
 
@@ -100,20 +91,7 @@ export default function Header() {
           <span className="brand-name">ORION</span>
         </Link>
 
-        <nav className={`main-nav ${mobile ? 'is-open' : ''}`} aria-label="Navigation principale">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
-            >
-              {item.label}
-              {item.live && <span className="nav-live-dot" aria-hidden="true" />}
-            </NavLink>
-          ))}
-        </nav>
-
+        <NavPills className="header-pills" />
         <div className="header-actions">
           <button
             className={`icon-btn ${open ? 'is-active' : ''}`}
@@ -128,9 +106,6 @@ export default function Header() {
             <Bookmark size={19} />
             {favorites.length > 0 && <span className="count-dot">{favorites.length}</span>}
           </Link>
-          <button className="icon-btn menu-btn" onClick={() => setMobile((v) => !v)} aria-label="Menu">
-            {mobile ? <X size={20} /> : <Menu size={20} />}
-          </button>
         </div>
       </div>
 
