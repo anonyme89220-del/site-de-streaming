@@ -4,6 +4,7 @@ import { Search, Menu, X, Bookmark, Sparkles, ArrowRight } from 'lucide-react';
 import { useLibrary } from '../context/LibraryContext';
 import { multiSearch, titleOf, typeOf, yearOf, img } from '../lib/tmdb';
 import { getAllChannels } from '../lib/fluxora';
+import ChannelLogo from './ChannelLogo';
 
 const NAV = [
   { to: '/', label: 'Accueil', end: true },
@@ -167,7 +168,7 @@ export default function Header() {
               })}
               {channelHits.map((c) => (
                 <Link key={c.slug} to={`/tv/watch/${c.slug}`} className="search-hit">
-                  <div className="search-hit-img channel"><img src={c.logo} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} /></div>
+                  <ChannelLogo channel={c} size="sm" className="search-hit-logo" />
                   <div className="search-hit-text">
                     <strong>{c.name}</strong>
                     <span><span className="live-inline" /> Chaîne TV · {c.country || 'Direct'}</span>

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Loader2, Search as SearchIcon, Tv } from 'lucide-react';
+import { Loader2, Search as SearchIcon } from 'lucide-react';
 import MediaCard from '../components/MediaCard';
+import ChannelCard from '../components/ChannelCard';
 import { multiSearch, titleOf, typeOf, yearOf, img } from '../lib/tmdb';
 import { getAllChannels } from '../lib/fluxora';
 
@@ -77,17 +78,10 @@ export default function Search() {
       {!loading && !q.trim() && <p className="empty">Tapez un titre dans la barre de recherche (Ctrl+K).</p>}
       {!loading && q.trim() && shown.length === 0 && <p className="empty">Aucun résultat. Essayez un autre titre.</p>}
 
-      <div className="poster-grid">
+      <div className={`${tab === 'tv-channel' ? 'channel-grid' : 'poster-grid'}`}>
         {shown.map((row, i) =>
           row.kind === 'channel' ? (
-            <Link key={`c-${row.channel.slug}`} to={`/tv/watch/${row.channel.slug}`} className="channel-card poster-style">
-              <div className="channel-logo big"><img src={row.channel.logo} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /></div>
-              <div className="channel-info">
-                <strong className="channel-name">{row.channel.name}</strong>
-                <span className="channel-cat"><Tv size={11} /> {row.channel.category} · {row.channel.country}</span>
-              </div>
-              <span className="channel-live"><i />DIRECT</span>
-            </Link>
+            <ChannelCard key={`c-${row.channel.slug}`} channel={row.channel} />
           ) : (
             <MediaCard key={`${row.item.id}-${i}`} item={row.item} type={typeOf(row.item)} />
           )

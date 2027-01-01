@@ -1,59 +1,145 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Loader2, Radio, Search, AlertTriangle, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2, Radio, Search, AlertTriangle, RefreshCw, Star, LayoutGrid, Rows3, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import ChannelCard from '../components/ChannelCard';
-import { getAllChannels, channelCategories, channelLogo } from '../lib/fluxora';
+import { getAllChannels, channelCategories } from '../lib/fluxora';
+import { logoCoverage, hasRealLogo } from '../lib/logos';
+import { useLibrary } from '../context/LibraryContext';
+
+const bucket = (cat = '') => {
+  const c = cat.toLowerCase();
+  if (/sport/.test(c)) return 'Sport';
+  if (/info|news|france|general/.test(c)) return 'Info';
+  if (/cinema|film|serie|telefilm/.test(c)) return 'Cinéma & Séries';
+  if (/jeun|kid|enfant|draw|anime/.test(c)) return 'Jeunesse';
+  if (/doc|decouverte|voyage|animaux|auto/.test(c)) return 'Découverte';
+  if (/musique|music|clip/.test(c)) return 'Musique';
+  return 'Autres';
+};
+
+function Rail({ title, hint, channels, withArrows = true }) {
+  const ref = useRef(null);
+  const [edges, setEdges] = useState({ start: true, end: false });
+  if (!channels.length) return null;
+  const scroll = (dir) => {
+    const el = ref.current;
+    if (el) el.scrollBy({ left: dir * Math.max(el.clientWidth * 0.8, 320), behavior: 'smooth' });
+  };
+  return (
+    <section className="row-section">
+      <div className="row-head">
+        <div>
+          <span className="section-eyebrow">{hint}</span>
+          <h2 className="section-title">{title}</h2>
+        </div>
+        {withArrows && (
+          <div className="rail-arrows">
+            <button onClick={() => scroll(-1)} disabled={edges.start} aria-label="Précédent"><ChevronLeft size={18} /></button>
+            <button onClick={() => scroll(1)} disabled={edges.end} aria-label="Suivant"><ChevronRight size={18} /></button>
+          </div>
+        )}
+      </div>
+      <div className="rail-wrap">
+        <div
+          className="channel-rail"
+          ref={ref}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            setEdges({ start: el.scrollLeft <= 4, end: el.scrollLeft >= el.scrollWidth - el.clientWidth - 4 });
+          }}
+        >
+          {channels.map((c) => <ChannelCard key={c.slug} channel={c} />)}
+        </div>
+        <span className={`rail-fade rail-fade--l ${edges.start ? 'is-hidden' : ''}`} />
+        <span className={`rail-fade rail-fade--r ${edges.end ? 'is-hidden' : ''}`} />
+      </div>
+    </section>
+  );
+}
 
 export default function TV() {
   const [channels, setChannels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [cat, setCat] = useState('');
-  const [country, setCountry] = useState('');
   const [q, setQ] = useState('');
+  const [mode, setMode] = useState('rails');
+  const { favChannels } = useLibrary();
 
-  const load = () => {
+  const load = (force = true) => {
     setLoading(true);
     setError(false);
-    getAllChannels({ force: true })
-      .then((list) => setChannels(list))
+    getAllChannels({ force })
+      .then(setChannels)
       .catch(() => setError(true))
       .finally(() => setLoading(false));
   };
-
-  useEffect(load, []);
+  useEffect(() => { load(false); }, []);
 
   const categories = useMemo(() => channelCategories(channels), [channels]);
-  const countries = useMemo(() => {
-    const map = new Map();
-    channels.forEach((c) => { if (c.country) map.set(c.country, (map.get(c.country) || 0) + 1); });
-    return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
-  }, [channels]);
+  const coverage = useMemo(() => logoCoverage(channels), [channels]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return channels.filter((c) =>
       (!cat || (c.category || 'Autres') === cat) &&
-      (!country || c.country === country) &&
-      (!needle || c.name.toLowerCase().includes(needle))
+      (!needle || `${c.name} ${c.category} ${c.country}`.toLowerCase().includes(needle))
     );
-  }, [channels, cat, country, q]);
+  }, [channels, cat, q]);
 
-  const featured = filtered.slice(0, 12);
-  const rest = filtered.slice(12);
+  const sorted = useMemo(
+    () => [...filtered].sort((a, b) => Number(hasRealLogo(b)) - Number(hasRealLogo(a)) || a.name.localeCompare(b.name, 'fr')),
+    [filtered]
+  );
+
+  const byBucket = useMemo(() => {
+    const map = new Map();
+    sorted.forEach((c) => {
+      const key = bucket(c.category);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(c);
+    });
+    const order = ['Cinéma & Séries', 'Sport', 'Info', 'Découverte', 'Jeunesse', 'Musique', 'Autres'];
+    return [...map.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+  }, [sorted]);
+
+  const favSet = useMemo(() => {
+    const bySlug = new Map(channels.map((c) => [c.slug, c]));
+    return favChannels.map((f) => bySlug.get(f.slug)).filter(Boolean);
+  }, [channels, favChannels]);
 
   return (
     <div className="page tv-page">
-      <div className="tv-hero-band">
-        <div>
-          <span className="section-eyebrow"><Radio size={12} /> Direct · {channels.length.toLocaleString('fr-FR')} chaînes</span>
+      <header className="tv-masthead">
+        <div className="tv-masthead-copy">
+          <span className="section-eyebrow"><span className="live-inline" /> Diffusion continue · {channels.length.toLocaleString('fr-FR')} chaînes</span>
           <h1 className="page-title">TV en direct</h1>
-          <p className="page-count">Généralistes, sport, cinéma, information et chaînes internationales — sans inscription.</p>
+          <p className="tv-lede">
+            Généralistes françaises, sport, cinéma, information et chaînes internationales.
+            {coverage.covered ? ` ${coverage.covered} logos officiels reconnus (${coverage.pct} %).` : ''}
+          </p>
         </div>
-        <div className="tv-search">
-          <Search size={17} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une chaîne (TF1, beIN, Eurosport…)" aria-label="Rechercher une chaîne" />
+        <div className="tv-masthead-tools">
+          <div className="tv-search">
+            <Search size={17} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="TF1, beIN, Eurosport, Arte…" aria-label="Rechercher une chaîne" />
+            {q && <button onClick={() => setQ('')} aria-label="Effacer"><X size={15} /></button>}
+          </div>
+          <div className="tv-viewmode" role="group" aria-label="Affichage">
+            <button className={mode === 'rails' ? 'is-on' : ''} onClick={() => setMode('rails')}><Rows3 size={15} /> Par thèmes</button>
+            <button className={mode === 'grid' ? 'is-on' : ''} onClick={() => setMode('grid')}><LayoutGrid size={15} /> Mosaïque</button>
+          </div>
         </div>
+      </header>
+
+      <div className="tv-filterbar">
+        <button className={`chip ${!cat ? 'is-on' : ''}`} onClick={() => setCat('')}>
+          Toutes <em>{channels.length}</em>
+        </button>
+        {categories.slice(0, 18).map((c) => (
+          <button key={c.name} className={`chip ${cat === c.name ? 'is-on' : ''}`} onClick={() => setCat(cat === c.name ? '' : c.name)} title={`${c.count} chaînes`}>
+            {c.name} <em>{c.count}</em>
+          </button>
+        ))}
       </div>
 
       {loading && <div className="catalog-loading"><Loader2 size={18} className="spin" /> Chargement du catalogue TV…</div>}
@@ -62,64 +148,60 @@ export default function TV() {
         <div className="notice">
           <AlertTriangle size={16} />
           <p>Le catalogue Fluxora ne répond pas.</p>
-          <button className="btn btn-ghost" onClick={load}><RefreshCw size={15} /> Réessayer</button>
+          <button className="btn btn-ghost" onClick={() => load()}><RefreshCw size={15} /> Réessayer</button>
         </div>
       )}
 
       {!loading && !error && (
         <>
-          <div className="filter-bar">
-            <span className="filter-label">Pays</span>
-            <div className="filter-scroll">
-              <button className={`chip ${!country ? 'is-on' : ''}`} onClick={() => setCountry('')}>Monde</button>
-              {countries.map(([name, count]) => (
-                <button key={name} className={`chip ${country === name ? 'is-on' : ''}`} onClick={() => setCountry(name)} title={`${count} chaînes`}>
-                  {name} <em>{count}</em>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="filter-bar secondary">
-            <span className="filter-label">Thème</span>
-            <div className="filter-scroll">
-              <button className={`chip ${!cat ? 'is-on' : ''}`} onClick={() => setCat('')}>Tout</button>
-              {categories.slice(0, 24).map((c) => (
-                <button key={c.name} className={`chip ${cat === c.name ? 'is-on' : ''}`} onClick={() => setCat(c.name)} title={`${c.count} chaînes`}>
-                  {c.name} <em>{c.count}</em>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {featured.length > 0 && (
-            <section className="channel-featured">
-              <div className="featured-poster">
-                <img src={channelLogo(featured[0])} alt={featured[0].name} />
+          {favSet.length > 0 && (
+            <section className="row-section tv-favorites">
+              <div className="row-head">
                 <div>
-                  <span className="live-inline" /> {featured[0].category || 'Chaîne'} · {featured[0].country || 'Direct'}
-                  <h3>{featured[0].name}</h3>
-                  <Link className="btn btn-primary" to={`/tv/watch/${featured[0].slug}`}>
-                    Regarder maintenant
-                  </Link>
+                  <span className="section-eyebrow"><Star size={11} fill="currentColor" /> Votre sélection</span>
+                  <h2 className="section-title">Chaînes favorites</h2>
                 </div>
               </div>
-              <div className="featured-rail">
-                {featured.slice(1).map((c) => <ChannelCard key={c.slug} channel={c} />)}
+              <div className="channel-grid">
+                {favSet.map((c) => <ChannelCard key={c.slug} channel={c} />)}
               </div>
             </section>
           )}
 
-          {filtered.length === 0 && <p className="empty">Aucune chaîne ne correspond à cette recherche.</p>}
+          {sorted.length === 0 && <p className="empty">Aucune chaîne ne correspond à « {q} ».</p>}
 
-          <section className="row-section">
-            <div className="row-head">
-              <h2 className="section-title">{cat || country || 'Toutes les chaînes'}</h2>
-              <span className="row-count">{filtered.length.toLocaleString('fr-FR')} résultats</span>
-            </div>
-            <div className="channel-grid">
-              {rest.map((c) => <ChannelCard key={c.slug} channel={c} />)}
-            </div>
-          </section>
+          {q.trim() || cat ? (
+            sorted.length > 0 && (
+              <section className="row-section">
+                <div className="row-head">
+                  <h2 className="section-title">{cat || `Résultats · ${q.trim()}`}</h2>
+                  <span className="row-count">{sorted.length.toLocaleString('fr-FR')} chaînes</span>
+                </div>
+                <div className="channel-grid">
+                  {sorted.map((c) => <ChannelCard key={c.slug} channel={c} />)}
+                </div>
+              </section>
+            )
+          ) : mode === 'grid' ? (
+            <section className="row-section">
+              <div className="row-head"><h2 className="section-title">Toutes les chaînes</h2><span className="row-count">{sorted.length} résultats</span></div>
+              <div className="channel-grid">
+                {sorted.slice(0, 180).map((c) => <ChannelCard key={c.slug} channel={c} />)}
+              </div>
+              {sorted.length > 180 && <p className="empty">Affichage des 180 premières — affinez par thème ou par recherche.</p>}
+            </section>
+          ) : (
+            <>
+              {byBucket.map(([name, list]) => (
+                <Rail key={name} title={name} hint={`${list.length} chaînes`} channels={list.slice(0, 18)} />
+              ))}
+              <div className="tv-foot-cta">
+                <Radio size={16} />
+                <span>{sorted.length.toLocaleString('fr-FR')} chaînes au total</span>
+                <button className="btn btn-mini" onClick={() => setMode('grid')}>Voir la mosaïque complète</button>
+              </div>
+            </>
+          )}
         </>
       )}
     </div>

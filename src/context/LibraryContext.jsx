@@ -5,6 +5,7 @@ const KEY = 'orion.library.v1';
 
 const initial = {
   favorites: [],
+  favChannels: [],
   progress: [],
   lang: 'vf',
 };
@@ -42,6 +43,17 @@ export function LibraryProvider({ children }) {
           favorites: exists
             ? s.favorites.filter((f) => !(f.type === type && f.id === id))
             : [{ id, type, title: item.title || item.name, poster_path: item.poster_path, vote_average: item.vote_average, release_date: item.release_date || item.first_air_date }, ...s.favorites],
+        };
+      }),
+    isChannelFav: (slug) => state.favChannels.some((c) => c.slug === slug),
+    toggleChannel: (channel) =>
+      setState((s) => {
+        const exists = s.favChannels.some((c) => c.slug === channel.slug);
+        return {
+          ...s,
+          favChannels: exists
+            ? s.favChannels.filter((c) => c.slug !== channel.slug)
+            : [{ slug: channel.slug, name: channel.name, category: channel.category, country: channel.country }, ...s.favChannels],
         };
       }),
     setLang: (lang) => setState((s) => ({ ...s, lang })),

@@ -3,13 +3,14 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Plateforme de streaming épurée — films, séries, sagas & TV en direct (TMDB + Fluxora)",
+  "description": "Plateforme de streaming \u00e9pur\u00e9e \u2014 films, s\u00e9ries, sagas & TV en direct (TMDB + Fluxora)",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "smoke": "esbuild scripts/smoke.jsx --bundle --platform=node --format=cjs --loader:.jsx=jsx --jsx=automatic --outfile=/tmp/orion-smoke.cjs --log-level=error && node /tmp/orion-smoke.cjs",
-    "check": "npm run build && npm run smoke"
+    "smoke": "esbuild scripts/smoke.jsx --bundle --platform=node --format=cjs --jsx=automatic --packages=external --outfile=.test/smoke.run.cjs --log-level=error && node .test/smoke.run.cjs",
+    "check": "npm run build && npm run smoke && npm run test:ui",
+    "test:ui": "esbuild scripts/interact.mjs --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/interact.run.mjs --log-level=error && node .test/interact.run.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
@@ -19,7 +20,8 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.5",
-    "esbuild": "^0.24.0"
+    "esbuild": "^0.24.0",
+    "jsdom": "^29.1.1",
+    "vite": "^6.0.5"
   }
 }

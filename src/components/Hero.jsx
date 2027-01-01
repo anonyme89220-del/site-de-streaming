@@ -1,29 +1,42 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Play, Info, Volume2, VolumeX, Star, ChevronDown } from 'lucide-react';
+import { Play, Info, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { img, backdrop, titleOf, yearOf, ratingOf, runtimeOf, genreNames } from '../lib/tmdb';
 
-const FADE_MS = 9000;
+const DURATION = 8500;
 
 export default function Hero({ slides = [], genres = [] }) {
   const [index, setIndex] = useState(0);
-  const [muted, setMuted] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const touch = useRef(null);
   const navigate = useNavigate();
 
+  const count = slides.length;
+
+  const go = useCallback((dir) => {
+    setIndex((i) => (count ? (i + dir + count) % count : 0));
+    setProgress(0);
+  }, [count]);
+
   useEffect(() => {
-    if (slides.length < 2) return undefined;
-    const t = setInterval(() => setIndex((i) => (i + 1) % slides.length), FADE_MS);
+    if (count < 2 || paused) return undefined;
+    const step = 80;
+    const t = setInterval(() => {
+      setProgress((p) => {
+        if (p + step / DURATION >= 1) { setIndex((i) => (i + 1) % count); return 0; }
+        return p + step / DURATION;
+      });
+    }, step);
     return () => clearInterval(t);
-  }, [slides.length]);
+  }, [count, paused]);
+
+  useEffect(() => { setIndex(0); setProgress(0); }, [slides.length]);
 
   const slide = useMemo(() => slides[index] || slides[0], [slides, index]);
 
   if (!slide) {
-    return (
-      <section className="hero is-empty">
-        <div className="hero-loading"><span className="spinner" /></div>
-      </section>
-    );
+    return <section className="hero is-empty"><span className="spinner" /></section>;
   }
 
   const type = slide.media_type === 'tv' ? 'tv' : 'movie';
@@ -37,20 +50,33 @@ export default function Hero({ slides = [], genres = [] }) {
   const overview = (slide.overview || '').trim();
 
   return (
-    <section className="hero" key={slide.id}>
-      <div className="hero-media">
+    <section
+      className="hero"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={(e) => { touch.current = e.touches[0].clientX; setPaused(true); }}
+      onTouchMove={(e) => {
+        if (touch.current === null) return;
+        const dx = e.touches[0].clientX - touch.current;
+        if (Math.abs(dx) > 55) { go(dx < 0 ? 1 : -1); touch.current = null; }
+      }}
+      onTouchEnd={() => { touch.current = null; setPaused(false); }}
+    >
+      <div className="hero-media" key={`media-${slide.id}`}>
         {bg && <img className="hero-bg" src={bg} alt="" aria-hidden="true" />}
         <div className="hero-scrim" />
         <div className="hero-vignette" />
       </div>
 
-      <div className="hero-content">
+      <div className="hero-content" key={slide.id}>
         <div className="hero-copy">
           <span className="hero-eyebrow">
             <span className="eyebrow-line" aria-hidden="true" />
-            {type === 'tv' ? 'Série à la une' : 'Film à la une'} · #{index + 1}
+            {type === 'tv' ? 'Série à la une' : 'Film à la une'} · {index + 1} / {count}
           </span>
-          <h1 className="hero-title">{title}</h1>
+          <Link to={`/title/${type}/${slide.id}`} className="hero-title-link">
+            <h1 className="hero-title">{title}</h1>
+          </Link>
           <div className="hero-facts">
             {rating && <span className="fact rating"><Star size={13} fill="currentColor" />{rating}</span>}
             {year && <span className="fact">{year}</span>}
@@ -66,36 +92,44 @@ export default function Hero({ slides = [], genres = [] }) {
             <button className="btn btn-ghost" onClick={() => navigate(`/title/${type}/${slide.id}`)}>
               <Info size={17} /> Plus d’infos
             </button>
-            <button className="btn btn-icon" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Activer le son' : 'Couper le son'}>
-              {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
-            </button>
           </div>
         </div>
+
         {poster && (
-          <Link to={`/title/${type}/${slide.id}`} className="hero-poster" aria-label={`Voir ${title}`}>
+          <Link to={`/title/${type}/${slide.id}`} className="hero-poster" aria-label={`Fiche de ${title}`}>
             <img src={poster} alt={title} />
             <span className="hero-poster-glow" aria-hidden="true" />
+            <span className="hero-poster-cta">Voir la fiche</span>
           </Link>
         )}
       </div>
 
-      {slides.length > 1 && (
-        <div className="hero-dots" role="tablist" aria-label="Contenus à la une">
-          {slides.map((s, i) => (
-            <button
-              key={s.id}
-              role="tab"
-              aria-selected={i === index}
-              className={`hero-dot ${i === index ? 'is-active' : ''}`}
-              onClick={() => setIndex(i)}
-              title={titleOf(s)}
-            />
-          ))}
-        </div>
+      {count > 1 && (
+        <>
+          <div className="hero-nav" role="group" aria-label="Naviguer dans la une">
+            <button onClick={() => go(-1)} aria-label="Précédent"><ChevronLeft size={20} /></button>
+            <button onClick={() => go(1)} aria-label="Suivant"><ChevronRight size={20} /></button>
+          </div>
+
+          <div className="hero-index" role="tablist" aria-label="Contenus à la une">
+            {slides.map((s, i) => (
+              <button
+                key={s.id}
+                role="tab"
+                aria-selected={i === index}
+                className={`hero-dot ${i === index ? 'is-active' : ''}`}
+                onClick={() => { setIndex(i); setProgress(0); }}
+                title={titleOf(s)}
+              >
+                {i === index && <span className="hero-dot-fill" style={{ transform: `scaleX(${progress})` }} />}
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
-      <a href="#rows" className="hero-scroll" aria-label="Défiler">
-        <ChevronDown size={18} />
+      <a href="#rows" className="hero-scroll" aria-label="Défiler vers les catalogues">
+        <ChevronLeft size={18} className="rot" />
       </a>
     </section>
   );
