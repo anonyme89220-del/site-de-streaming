@@ -29,7 +29,7 @@ export default function Detail() {
     setSeasons(null);
     setError(false);
     setTab(type === 'tv' ? 'episodes' : 'overview');
-    tmdb(`/${type}/${id}`, { append_to_response: 'credits,similar,videos,images' })
+    tmdb(`/${type}/${id}`, { append_to_response: 'credits,similar,recommendations,videos,images' })
       .then((d) => alive && setData(d))
       .catch(() => alive && setError(true));
     return () => { alive = false; };

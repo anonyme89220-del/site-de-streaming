@@ -69,7 +69,7 @@ export default function Home() {
       )}
 
       <div id="rows" className="rows-stack">
-        <MediaRow title="Tendances cette semaine" subtitle="En ce moment" items={ranked} ranked viewAll="/recherche?q=tendances" />
+        <MediaRow title="Tendances cette semaine" subtitle="En ce moment" items={ranked} ranked />
         <MediaRow title="Dernières sorties" subtitle="Fraîchement arrivés" items={nowPlaying} type="movie" viewAll="/films?sort=recent" />
         <MediaRow title="Films populaires" items={movies} type="movie" viewAll="/films" />
         <MediaRow title="Séries suivies" items={series} type="tv" viewAll="/series" />

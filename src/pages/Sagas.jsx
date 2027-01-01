@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layers, Loader2, Play, Star } from 'lucide-react';
 import { SAGAS } from '../config';
-import { tmdb, img, titleOf, yearOf, ratingOf, runtimeOf } from '../lib/tmdb';
+import { tmdb, img, titleOf, yearOf, ratingOf } from '../lib/tmdb';
 import { useLibrary } from '../context/LibraryContext';
 
 export default function Sagas() {
@@ -60,8 +60,8 @@ export default function Sagas() {
             <h2>{hero.name}</h2>
             <p>{hero.overview || `${hero.parts.length} films à enchaîner.`}</p>
             <div className="hero-facts">
-              <span className="fact">{hero.parts.length} films</span>
-              <span className="fact">{runtimeOf(hero.parts.reduce((sum, p) => sum + (p.runtime || 0), 0))} cumulés</span>
+              <span className="fact"><Layers size={13} /> {hero.parts.length} films</span>
+              <span className="fact">{hero.parts[0]?.release_date?.slice(0, 4)}–{hero.parts[hero.parts.length - 1]?.release_date?.slice(0, 4)}</span>
               {hero.parts.some((p) => p.vote_average) && (
                 <span className="fact rating"><Star size={13} fill="currentColor" />
                   {(hero.parts.reduce((s, p) => s + (p.vote_average || 0), 0) / hero.parts.filter((p) => p.vote_average).length).toFixed(1).replace('.', ',')}

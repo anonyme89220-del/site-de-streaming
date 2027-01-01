@@ -4,9 +4,9 @@ import { SlidersHorizontal, X, Loader2 } from 'lucide-react';
 import MediaCard from '../components/MediaCard';
 import { discover, getGenres } from '../lib/tmdb';
 
-const SORTS = [
+const sortsFor = (type) => [
   { key: 'popularity.desc', label: 'Populaires' },
-  { key: 'primary_release_date.desc', label: 'Plus récents' },
+  { key: type === 'tv' ? 'first_air_date.desc' : 'primary_release_date.desc', label: 'Plus récents' },
   { key: 'vote_average.desc', label: 'Mieux notés' },
   { key: 'title.asc', label: 'A → Z' },
 ];
@@ -20,6 +20,7 @@ export default function Catalog({ type, title, tagline }) {
   const [genres, setGenres] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const sorts = useMemo(() => sortsFor(type), [type]);
   const genre = params.get('genre') || '';
   const sort = params.get('sort') || 'popularity.desc';
   const year = params.get('year') || '';
@@ -87,7 +88,7 @@ export default function Catalog({ type, title, tagline }) {
 
       <div className="filter-bar secondary">
         <div className="filter-scroll">
-          {SORTS.map((s) => (
+          {sorts.map((s) => (
             <button key={s.key} className={`chip ${sort === s.key ? 'is-on' : ''}`} onClick={() => setParam('sort', s.key === 'popularity.desc' ? '' : s.key)}>
               {s.label}
             </button>
