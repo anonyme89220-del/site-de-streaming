@@ -118,7 +118,10 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
     // Une seule catégorie (cas de « Mes images publiées ») : on suit la page
     // courante au lieu de couper à SECTION, sinon les images du fond sont
     // inatteignables — l'utilisateur ne voit jamais 563 de ses 659 images.
-    const parSection = categories.length <= 1 ? limit : SECTION;
+    // Le plafond doit suivre la pagination, sinon « Afficher plus » augmente
+    // `limit` sans effet visible : chaque section restait bloquée à SECTION.
+    const etages = Math.max(1, Math.round(limit / PAGE)); // 1, 2, 3…
+    const parSection = categories.length <= 1 ? limit : SECTION * etages;
     return categories.map(([name, count]) => ({
       name,
       count,

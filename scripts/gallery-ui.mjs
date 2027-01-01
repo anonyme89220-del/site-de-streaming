@@ -125,6 +125,21 @@ await pageAv.fill('#pf-name', 'Galerie');
 await pageAv.locator('.pf-avatar-btn').click();
 await pageAv.waitForSelector('.av-overlay .av-src', { timeout: 15000 });
 
+// Régression signalée par l'utilisateur : sur la banque Netflix, le bouton
+// « Afficher plus » était sans effet (limit augmentait, les catégories restaient
+// coupées à SECTION). Il doit réellement rendre plus de tuiles.
+const avantNetflix = await pageAv.locator('.av-tile').count();
+const btnNetflix = pageAv.locator('.av-more');
+if (await btnNetflix.count()) {
+  await btnNetflix.scrollIntoViewIfNeeded();
+  await btnNetflix.click();
+  await pageAv.waitForTimeout(800);
+  const apresNetflix = await pageAv.locator('.av-tile').count();
+  check('« Afficher plus » ajoute vraiment des avatars Netflix', apresNetflix > avantNetflix, `${avantNetflix} -> ${apresNetflix}`);
+} else {
+  check('rien n’est caché sur la banque Netflix', avantNetflix >= 1190, `${avantNetflix} tuiles`);
+}
+
 const onglet = pageAv.locator('.av-src', { hasText: 'Mes images publiées' });
 check('le sélecteur propose « Mes images publiées »', await onglet.count() === 1);
 const urlManifeste = new URL('data/gallery.json', BASE).href;
