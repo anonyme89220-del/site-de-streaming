@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 import Hero from '../components/Hero';
 import MediaRow from '../components/MediaRow';
+import MoodRow from '../components/MoodRow';
+import SurpriseBand from '../components/SurpriseBand';
+import GalleryStrip from '../components/GalleryStrip';
 import PlatformRail from '../components/PlatformRail';
 import ChannelRail from '../components/ChannelRail';
 import { useLibrary } from '../context/LibraryContext';
@@ -101,7 +104,11 @@ export default function Home() {
 
         <PlatformRail />
 
-        <MediaRow title="Tendances cette semaine" subtitle="En ce moment" items={ranked} ranked />
+        <MoodRow />
+
+        <GalleryStrip />
+
+        <MediaRow title="Top 10 du jour" subtitle="Les plus vus en 24 h" items={ranked} ranked />
         <MediaRow title="Dernières sorties" subtitle="Fraîchement arrivés" items={nowPlaying} type="movie" viewAll="/films?sort=recent" />
 
         <section className="genre-strip" aria-label="Par genre">
@@ -132,6 +139,8 @@ export default function Home() {
 
         <MediaRow title="Séries suivies" items={series} type="tv" viewAll="/series" />
         <MediaRow title="Les mieux notés" subtitle="Tous temps" items={best} type="movie" viewAll="/films?sort=note" />
+
+        <SurpriseBand pool={[...ranked, ...movies, ...best, ...series].filter(Boolean)} />
       </div>
     </div>
   );

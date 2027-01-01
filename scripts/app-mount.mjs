@@ -7,6 +7,7 @@
  *
  * Lancer via `npm run test:app`.
  */
+import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { seedProfiles } from './test-seed.mjs';   // sans dépendance React → import statique sûr
 import React from 'react';
@@ -218,14 +219,46 @@ console.log('\n【 Rail « Plateformes » (accueil) 】');
   const first = cards[0];
   check('plateformes : la 1re tuile est Netflix et mène bien à sa page',
     /Netflix/.test(first?.textContent || '') && first?.getAttribute('href') === '/plateforme/netflix', first?.getAttribute('href'));
-  check('plateformes : le rail précède la rangée « Tendances cette semaine »',
+  check('plateformes : le rail précède la rangée « Top 10 du jour »',
     (() => {
       const rail = home.host.querySelector('.plat-rail');
-      const row = [...home.host.querySelectorAll('.section-title')].find((h) => /Tendances cette semaine/.test(h.textContent));
+      const row = [...home.host.querySelectorAll('.section-title')].find((h) => /Top 10 du jour/.test(h.textContent));
       return !!rail && !!row && !!(rail.compareDocumentPosition(row) & 4);  // DOCUMENT_POSITION_FOLLOWING
     })());
   check('plateformes : aucune URL absolue vers image.tmdb.org',
     !/image\.tmdb\.org\/t\/p[^"]*platform/.test(home.host.innerHTML));
+}
+
+// ---------- Habillage « soirée » : guirlande, neige, humeurs, surprise ----------
+{
+  const guirlande = home.host.parentElement.querySelector('.yl-lights') || document.querySelector('.yl-lights');
+  check('guirlande : trois rangées d’ampules, décorative', !!guirlande && guirlande.children.length === 3,
+    guirlande ? `${guirlande.children.length} rangée(s)` : 'absente');
+  check('guirlande : jamais lue par un lecteur d’écran', guirlande?.getAttribute('aria-hidden') === 'true');
+  const neige = document.querySelector('.yl-snow');
+  check('neige : une trentaine de flocons, décoratifs', !!neige && neige.children.length > 20
+    && neige.getAttribute('aria-hidden') === 'true',
+    neige ? `${neige.children.length} flocon(s)` : 'absente');
+  // jsdom n'applique pas les feuilles de style : la non-interceptation des clics
+  // se vérifie dans le CSS livré, sinon la neige bloquerait toute la page.
+  const css = await readFile(new URL('../src/theme-fetes.css', import.meta.url), 'utf8');
+  const blocNeige = css.slice(css.indexOf('.yl-snow'), css.indexOf('.yl-flake'));
+  check('neige : le style rend la couche transparente aux clics', /pointer-events:\s*none/.test(blocNeige), blocNeige.trim().slice(0, 60));
+  check('neige : l’animation se coupe si l’utilisateur limite les mouvements',
+    /prefers-reduced-motion[\s\S]*\.yl-snow\s*\{\s*display:\s*none/.test(css));
+
+  const humeurs = [...home.host.querySelectorAll('.yl-mood')];
+  check('humeurs : quatre pastilles « Selon ton humeur »', humeurs.length === 4, `${humeurs.length}`);
+  check('humeurs : chaque pastille pointe vers un genre du catalogue',
+    humeurs.every((a) => /^\/films\?genre=\d+$/.test(a.getAttribute('href') || '')),
+    humeurs.map((a) => a.getAttribute('href')).join(', '));
+
+  const bandeau = home.host.querySelector('.yl-surprise');
+  check('bandeau : « En panne d’inspiration ? » présent sur l’accueil', !!bandeau);
+  const tirer = bandeau?.querySelector('.yl-surprise-btn');
+  check('bandeau : le bouton Surprends-moi existe', !!tirer);
+  check('bandeau : quatre raccourcis d’ambiance', (bandeau?.querySelectorAll('.yl-chip') || []).length === 4,
+    `${(bandeau?.querySelectorAll('.yl-chip') || []).length}`);
 }
 
 console.log('\n【 Première visite : intro puis « Qui regarde ? » 】');

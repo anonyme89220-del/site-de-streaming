@@ -435,8 +435,16 @@ const ordered = sections.map((sec) => sec.querySelector('.av-sec-head').textCont
 check('avatars : section « Séries cultes » affichée en premier', /^Séries cultes/.test(ordered[0] || ''), ordered.join(' / '));
 cats.find((c) => /Humour/.test(c.textContent))?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
 await tick(30);
-check('avatars : clic sur une catégorie passe en grille plate', !pfHost.querySelector('.av-section') && pfHost.querySelectorAll('.av-tile').length > 0);
-check('avatars : grille plate plafonnée à 240 tuiles (pagination)', pfHost.querySelectorAll('.av-tile').length <= 240, `${pfHost.querySelectorAll('.av-tile').length}`);
+// Depuis le classement des images publiées, une catégorie choisie ne vide plus
+// la grille : elle devient le premier niveau, et les sections affichent le
+// deuxième (franchise / série).
+const sectionsFiltrees = [...pfHost.querySelectorAll('.av-section')];
+check('avatars : une catégorie choisie range les avatars par série',
+  sectionsFiltrees.length > 1
+  && sectionsFiltrees.every((sec) => sec.querySelector('.av-sec-head') && !/Humour/.test(sec.querySelector('.av-sec-head').textContent))
+  && pfHost.querySelectorAll('.av-tile').length > 0,
+  sectionsFiltrees.map((sec) => sec.querySelector('.av-sec-head')?.textContent.replace(/\d+$/, '').trim()).slice(0, 4).join(' / '));
+check('avatars : grille plafonnée à 240 tuiles (pagination)', pfHost.querySelectorAll('.av-tile').length <= 240, `${pfHost.querySelectorAll('.av-tile').length}`);
 check('avatars : la catégorie filtrée est marquée active', /Humour/.test(pfHost.querySelector('.av-cat.is-on')?.textContent || ''));
 pfHost.querySelector('.av-tile').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
 await tick(20);

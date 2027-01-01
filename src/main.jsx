@@ -9,6 +9,7 @@ import { KNOWN_ROUTES } from './lib/site';
 import './styles.css';
 import './theme-v2.css';
 import './theme-v3.css';
+import './theme-fetes.css';
 
 /**
  * Sur GitHub Pages en site de projet, l'app vit sous /<repo>/.

@@ -132,6 +132,42 @@ const hOverflow = await mp.evaluate(() => document.documentElement.scrollWidth -
 check('mobile : pas de défilement horizontal parasite', hOverflow <= 1, `${hOverflow} px`);
 await mp.screenshot({ path: '/tmp/live-06-mobile.png' });
 
+console.log('\n【 7. Habillage et pages catalogues 】');
+{
+  const pc = await ctx.newPage();
+  pc.on('pageerror', (e) => jsErrors.push(String(e.message)));
+  await pc.goto(new URL('films', BASE).href, { waitUntil: 'domcontentloaded' });
+  await pc.waitForSelector('.poster-grid .media-card', { timeout: 40000 });
+  const avant = await pc.locator('.poster-grid .media-card').count();
+  const compte = ((await pc.locator('.page-count').textContent()) || '').trim();
+  check('catalogue : le compteur annonce les titres affichés', /titres/.test(compte) && /affichés/.test(compte), compte);
+  const bouton = pc.locator('.grid-more button');
+  check('catalogue : le bouton « Afficher plus » est présent', await bouton.count() === 1);
+  await bouton.scrollIntoViewIfNeeded();
+  await bouton.click();
+  await pc.waitForFunction((n) => document.querySelectorAll('.poster-grid .media-card').length > n, avant, { timeout: 30000 });
+  const apres = await pc.locator('.poster-grid .media-card').count();
+  check('catalogue : « Afficher plus » ajoute vraiment des titres', apres > avant, `${avant} → ${apres}`);
+  const compte2 = ((await pc.locator('.page-count').textContent()) || '').trim();
+  check('catalogue : le compteur suit la grille', compte2.includes(String(apres)), compte2);
+  check('catalogue : la pagination laisse la place au bouton', await pc.locator('.pagination').count() === 0);
+
+  await pc.goto(new URL('.', BASE).href, { waitUntil: 'domcontentloaded' });
+  await pc.waitForSelector('#rows', { timeout: 40000 });
+  await pc.waitForTimeout(1500);
+  check('accueil : rangée « Selon ton humeur »', await pc.locator('.yl-mood').count() === 4,
+    `${await pc.locator('.yl-mood').count()} pastilles`);
+  check('accueil : bandeau « En panne d’inspiration ? »', await pc.locator('.yl-surprise').count() === 1);
+  check('accueil : guirlande lumineuse en haut de page', await pc.locator('.yl-lights-row').count() === 3);
+  const tirage = pc.locator('.yl-surprise-btn');
+  const url0 = pc.url();
+  await tirage.scrollIntoViewIfNeeded();
+  await tirage.click();
+  await pc.waitForFunction((u) => window.location.href !== u, url0, { timeout: 8000 }).catch(() => {});
+  check('bandeau : « Surprends-moi » mène à une fiche', /\/title\//.test(pc.url()), pc.url());
+  await pc.close();
+}
+
 console.log('\n--- réseau & console ---');
 console.log('requêtes vers i.imgur.com :', imgur.length, imgur.length ? '⚠ hotlinks encore utilisés' : '✓ aucune');
 const realBad = badRes.filter((b) => !/404\.html|favicon/.test(b));

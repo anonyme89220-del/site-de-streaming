@@ -4,6 +4,8 @@ import Header from './Header';
 import Footer from './Footer';
 import ErrorBoundary from './ErrorBoundary';
 import BottomDock from './BottomDock';
+import StringLights from './StringLights';
+import Snowfall from './Snowfall';
 import { useProfiles } from '../context/ProfilesContext';
 
 export default function Layout() {
@@ -24,6 +26,8 @@ export default function Layout() {
       </main>
       <Footer />
       <BottomDock />
+      <StringLights />
+      <Snowfall />
     </div>
   );
 }

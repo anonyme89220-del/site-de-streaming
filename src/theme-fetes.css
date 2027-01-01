@@ -1,0 +1,298 @@
+/* ============================================================================
+   Ambiance « soirée » : guirlande, neige, nappes violettes, Top 10 chiffré,
+   pastilles d'humeur, bandeau « Surprends-moi ».
+
+   Choix assumé : l'accent reste l'or d'ORION (--gold), le violet n'intervient
+   que comme lumière — dégradés de fond, halos de survol, number de classement.
+   Importé en dernier (src/main.jsx) pour passer au-dessus des thèmes v1→v3.
+   ========================================================================== */
+
+:root {
+  --violet: #8b5cf6;
+  --violet-clair: #a970ff;
+  --violet-nuit: #1b1038;
+  --violet-douce: rgba(139, 92, 246, .16);
+}
+
+/* Une third nappe violette en bas de page : le noir ne reste jamais plat. */
+.app-shell::after {
+  content: '';
+  position: fixed;
+  inset: auto -10% -18% -10%;
+  height: 58vh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(52% 46% at 22% 96%, rgba(139, 92, 246, .16), transparent 64%),
+    radial-gradient(44% 40% at 82% 100%, rgba(90, 200, 250, .10), transparent 66%);
+  filter: blur(14px);
+}
+
+/* ————————————————————————————— guirlande ————————————————————————————— */
+.yl-lights {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 26px;
+  z-index: 45;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.yl-lights-row {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat-x;
+  background-position: 0 0;
+  animation: yl-clignote 3.4s ease-in-out infinite;
+  will-change: opacity, filter;
+}
+@keyframes yl-clignote {
+  0%, 100% { opacity: .92; filter: saturate(1.1) brightness(1); }
+  38% { opacity: .5; filter: saturate(.8) brightness(.85); }
+  62% { opacity: 1; filter: saturate(1.35) brightness(1.2); }
+}
+
+/* ——————————————————————————————— neige ——————————————————————————————— */
+.yl-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  pointer-events: none;
+  overflow: hidden;
+}
+.yl-flake {
+  position: absolute;
+  top: -6vh;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, .5);
+  animation-name: yl-tombe;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes yl-tombe {
+  from { transform: translate3d(0, -6vh, 0); }
+  to { transform: translate3d(var(--derive, 3vw), 112vh, 0); }
+}
+
+/* ——————————————————————— titres de rails et survols ——————————————————————— */
+/* Soulignement or→violet sous les titres de rangées. En `background` et non en
+   pseudo-élément : un ::after placé sous la boîte ferait déborder le titre de son
+   propre périmètre et déclencherait les contrôles de texte tronqué. */
+.rail-title {
+  padding-bottom: 9px;
+  background-image: linear-gradient(90deg, var(--gold), var(--violet) 70%, transparent);
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 46px 2px;
+}
+.media-card:hover {
+  box-shadow:
+    0 18px 40px -18px rgba(0, 0, 0, .8),
+    0 0 0 1px var(--violet-douce),
+    0 0 26px -6px rgba(139, 92, 246, .35);
+}
+
+/* Top 10 : chiffre géant, or plein, liseré violet — comme la référence mais
+   dans les couleurs de la maison. */
+.media-rail.is-ranked .card-rank {
+  font-size: clamp(3.4rem, 7vw, 5.4rem);
+  background: linear-gradient(150deg, var(--gold) 8%, #fff6e2 42%, var(--violet-clair) 96%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: 1.4px rgba(139, 92, 246, .45);
+  filter: drop-shadow(0 6px 18px rgba(139, 92, 246, .35));
+}
+
+/* ————————————————————————————— humeurs ————————————————————————————— */
+.yl-moods { margin: 30px 0 6px; }
+.yl-moods-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(214px, 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.yl-mood {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 132px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .09);
+  background:
+    radial-gradient(120% 120% at 8% 6%, color-mix(in srgb, var(--yl-humeur, #8b5cf6) 62%, transparent), transparent 62%),
+    linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(0, 0, 0, .34)),
+    var(--violet-nuit);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform .3s var(--ease-out), border-color .3s ease, box-shadow .3s ease;
+}
+.yl-mood:hover, .yl-mood:focus-visible {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--yl-humeur, #8b5cf6) 60%, transparent);
+  box-shadow: 0 16px 34px -14px rgba(0, 0, 0, .75), 0 0 24px -6px color-mix(in srgb, var(--yl-humeur, #8b5cf6) 45%, transparent);
+}
+.yl-mood-name { font-size: 19px; font-weight: 750; letter-spacing: -.015em; }
+.yl-mood-note { font-size: 12.5px; color: rgba(255, 255, 255, .68); text-transform: uppercase; letter-spacing: .07em; }
+.yl-mood-arrow {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  opacity: .55;
+  transition: opacity .25s ease, transform .25s ease;
+}
+.yl-mood:hover .yl-mood-arrow { opacity: 1; transform: translate(3px, -3px); }
+
+/* ——————————————————————— bandeau « Surprends-moi » ——————————————————————— */
+.yl-surprise {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  margin: 34px 0 8px;
+  padding: 26px clamp(18px, 4vw, 34px);
+  border-radius: 26px;
+  border: 1px solid rgba(139, 92, 246, .28);
+  background:
+    radial-gradient(70% 140% at 12% 0%, rgba(139, 92, 246, .34), transparent 62%),
+    radial-gradient(60% 130% at 96% 100%, rgba(232, 193, 132, .18), transparent 60%),
+    linear-gradient(120deg, #170f2e, #0d0b18 60%, #150e26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 24px 60px -34px rgba(0, 0, 0, .9);
+}
+.yl-surprise-texte { flex: 1 1 260px; }
+.yl-surprise-titre { margin: 0 0 4px; font-size: clamp(1.35rem, 3.4vw, 1.9rem); letter-spacing: -.02em; }
+.yl-surprise-note { margin: 0; font-size: 13.5px; color: var(--text-dim); }
+.yl-surprise-btn { flex: 0 0 auto; }
+.yl-surprise-chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; }
+.yl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .05);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: color .2s ease, border-color .2s ease, background .2s ease;
+}
+.yl-chip:hover {
+  color: #fff;
+  border-color: rgba(139, 92, 246, .6);
+  background: rgba(139, 92, 246, .18);
+}
+
+/* ———————————————————————————— navigation ———————————————————————————— */
+/* L'onglet actif garde son or ; on ajoute seulement un halo violet dessous. */
+.nav-pill.is-active { box-shadow: 0 0 0 1px rgba(139, 92, 246, .35), 0 10px 26px -12px rgba(139, 92, 246, .55); }
+.barre { backdrop-filter: blur(14px) saturate(1.1); }
+.barre::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(139, 92, 246, .45) 22%, rgba(232, 193, 132, .5) 55%, transparent);
+  pointer-events: none;
+}
+
+/* Titres de pages catalogue : léger liseré violet sous le mot. */
+.page-title, .cat-title { text-shadow: 0 0 34px rgba(139, 92, 246, .28); }
+
+/* Le sélecteur d'avatars et la galerie profitent du même halo. */
+.av-tile:hover img, .av-tile.is-selected img { box-shadow: 0 0 0 2px var(--violet-clair), 0 8px 20px -8px rgba(139, 92, 246, .6); }
+.gal-card:hover { border-color: rgba(139, 92, 246, .5); box-shadow: 0 14px 34px -16px rgba(139, 92, 246, .55); }
+
+/* ————————————————————————— accessibilité ————————————————————————— */
+@media (prefers-reduced-motion: reduce) {
+  .yl-lights-row, .yl-flake { animation: none !important; }
+  .yl-snow { display: none; }
+  .yl-mood, .media-card { transition: none; }
+}
+
+/* Sur petit écran : guirlande fine, neige plus rare (moins de couches à peindre). */
+@media (max-width: 640px) {
+  .yl-lights { height: 20px; }
+  .yl-lights-row { background-size: 34px 20px !important; }
+  .yl-flake:nth-child(3n) { display: none; }
+  .yl-surprise { border-radius: 20px; padding: 20px 16px; }
+}
+
+/* ————————————————————————— pied de page en trois colonnes ————————————————————————— */
+.footer-inner {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.6fr) repeat(2, minmax(140px, .8fr));
+  gap: 26px clamp(20px, 5vw, 60px);
+  justify-content: flex-start;
+}
+.footer-col { list-style: none; }
+.footer-col-titre {
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .46);
+}
+.footer-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.footer-col a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;   /* cible tactile correcte, même en pied de page */
+  font-size: 13.5px;
+  color: var(--text-dim);
+  transition: color .2s ease, transform .2s ease;
+}
+.footer-col a:hover { color: var(--gold); }
+@media (max-width: 780px) {
+  .footer-inner { grid-template-columns: 1fr 1fr; }
+  .footer-brand { grid-column: 1 / -1; }
+}
+
+/* « Afficher plus » en bas des grilles de catalogue. */
+.grid-more { display: flex; justify-content: center; margin: 26px 0 4px; }
+.grid-more .btn { min-width: 240px; justify-content: center; }
+
+/* ————————————————————— « Tout juste ajouté » : mes images ————————————————————— */
+.yl-gal { margin: 6px 0 4px; }
+.yl-gal-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
+.yl-gal-head .rail-title { margin: 0; }
+.yl-gal-more {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 30px; padding: 0 4px;
+  font-size: 12.5px; color: var(--text-dim);
+  transition: color .2s ease;
+}
+.yl-gal-more:hover { color: var(--gold); }
+.yl-gal-rail {
+  display: flex; gap: 10px; list-style: none; margin: 0; padding: 2px 0 6px;
+  overflow-x: auto; scrollbar-width: thin;
+}
+.yl-gal-rail img {
+  width: 72px; height: 72px; object-fit: cover; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: #0b0b12;
+  transition: transform .28s var(--ease-out), border-color .28s ease, box-shadow .28s ease;
+}
+.yl-gal-rail a:hover img {
+  transform: translateY(-4px) scale(1.06);
+  border-color: var(--gold);
+  box-shadow: 0 12px 26px -12px rgba(0, 0, 0, .8), 0 0 18px -4px rgba(139, 92, 246, .55);
+}
+@media (max-width: 640px) {
+  .yl-gal-rail img { width: 58px; height: 58px; }
+}
+
+/* Liens « Tout voir » : 20 px de haut, trop juste au doigt. On garde la typographie,
+   on élargit la cible. */
+.text-link { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }

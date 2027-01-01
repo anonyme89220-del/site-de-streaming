@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Images, Shuffle, X, Search as SearchIcon } from 'lucide-react';
 import { useAvatars } from '../context/ProfilesContext';
 import { assetUrl, avatarSrc } from '../lib/site';
+import { nomPlateforme, ranger } from '../data/franchises';
 
 // Liste des images publiées depuis /maj-galerie : chargée une fois par session,
 // partagée entre toutes les ouvertures du sélecteur.
@@ -56,7 +57,12 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
     );
   }, [pool, query, category, show]);
 
-  const grouped = !query.trim() && !category && !show;
+  // Deux niveaux d'affichage, dans l'ordre demandé : plateforme d'abord, puis
+  // franchise. Vue d'ensemble = une section par plateforme ; une fois une
+  // plateforme choisie = une section par franchise de cette plateforme.
+  const parPlateforme = !query.trim() && !category && !show;
+  const parFranchise = !query.trim() && !!category && !show;
+  const grouped = parPlateforme || parFranchise;
   const visible = grouped ? filtered : filtered.slice(0, limit);
 
   useEffect(() => {
@@ -65,9 +71,19 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
     fetch(assetUrl('data/gallery.json'), { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d) => {
-        const list = (d?.items || []).map((it) => ({
-          id: it.src || `images/${it.file}`, name: it.name || it.file, show: 'Mes images', category: 'Mes images',
-        }));
+        // Une image publiée devient un avatar classé : catégorie = la plateforme
+        // (Netflix, Prime Video, Crunchyroll…), série = la franchise (One Piece,
+        // Star Wars…). Le propriétaire a écrit platform/franchise dans le
+        // manifeste ; à défaut, src/data/franchises.js déduit d'après le nom.
+        const list = (d?.items || []).map((it) => {
+          const { plateforme, franchise } = ranger(it);
+          return {
+            id: it.src || `images/${it.file}`,
+            name: it.name || it.file,
+            show: franchise || 'Sans franchise',
+            category: plateforme ? nomPlateforme(plateforme) : 'À classer',
+          };
+        });
         galleryCache = list;
         if (alive) { setGallery(list); setGalleryLoading(false); }
       })
@@ -115,19 +131,22 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
 
   const sections = useMemo(() => {
     if (!grouped) return [];
+    const groupes = parFranchise ? shows : categories;
     // Une seule catégorie (cas de « Mes images publiées ») : on suit la page
     // courante au lieu de couper à SECTION, sinon les images du fond sont
     // inatteignables — l'utilisateur ne voit jamais 563 de ses 659 images.
     // Le plafond doit suivre la pagination, sinon « Afficher plus » augmente
     // `limit` sans effet visible : chaque section restait bloquée à SECTION.
     const etages = Math.max(1, Math.round(limit / PAGE)); // 1, 2, 3…
-    const parSection = categories.length <= 1 ? limit : SECTION * etages;
-    return categories.map(([name, count]) => ({
+    const parSection = groupes.length <= 1 ? limit : SECTION * etages;
+    return groupes.map(([name, count]) => ({
       name,
       count,
-      rows: pool.filter((a) => a.category === name).slice(0, parSection),
+      rows: pool
+        .filter((a) => (parFranchise ? a.category === category && a.show === name : a.category === name))
+        .slice(0, parSection),
     }));
-  }, [grouped, categories, pool, limit]);
+  }, [grouped, parFranchise, categories, shows, category, pool, limit]);
 
   const affichees = grouped ? sections.reduce((n, sec) => n + sec.rows.length, 0) : visible.length;
   const reste = filtered.length - affichees;
@@ -143,7 +162,7 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
               {busy
                 ? 'Chargement…'
                 : source === 'galerie'
-                  ? `${filtered.length} image${filtered.length > 1 ? 's' : ''} sur ${pool.length} publiées par vous`
+                  ? `${filtered.length} image${filtered.length > 1 ? 's' : ''} sur ${pool.length} publiées par vous · ${category ? `rangées par franchise dans ${category}` : 'classées par plateforme'}`
                   : `${filtered.length} avatar${filtered.length > 1 ? 's' : ''} · ${categories.length} catégories · ${pool.length} au total`}
             </p>
           </div>

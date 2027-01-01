@@ -154,31 +154,98 @@ check('les images publiées s’affichent comme avatars', total === 0 || tuiles 
   total === 0 ? 'manifeste local vide : rien à proposer, normal' : `${tuiles} tuile(s)`);
 if (total > 0) {
   check('la première page couvre bien 240 images', tuiles >= Math.min(total, 240), `${tuiles} vs ${total}`);
+  // Les images publiées doivent arriver classées par plateforme, puis par franchise.
+  const puces = await pageAv.locator('.av-cats .av-cat').allTextContents();
+  const pucesNettes = puces.map((t) => t.replace(/\s+\d+$/, '').trim());
+  const attendues = ['Disney+', 'Crunchyroll', 'Prime Video', 'Netflix'];
+  check('l’onglet expose des pastilles de plateformes', attendues.every((p2) => pucesNettes.includes(p2)),
+  pucesNettes.join(' | '));
+  const compteCrunchy = Number((puces.find((t) => /^Crunchyroll/.test(t.trim())) || '').replace(/\D+/g, ''));
+  const attenduCrunchy = await pageAv.evaluate(async (u) => {
+  const d = await (await fetch(u, { cache: 'no-store' })).json();
+  return d.items.filter((it) => it.platform === 'crunchyroll').length;
+  }, urlManifeste);
+  check('la pastille Crunchyroll annonce le vrai compte', compteCrunchy === attenduCrunchy && compteCrunchy > 100,
+  `${compteCrunchy} vs ${attenduCrunchy}`);
+  await pageAv.locator('.av-cat', { hasText: 'Crunchyroll' }).click();
+  await pageAv.waitForTimeout(700);
+  const tuilesCrunchy = await pageAv.locator('.av-tile').count();
+  check('filtrer sur une plateforme restreint la grille', tuilesCrunchy > 0 && tuilesCrunchy <= compteCrunchy,
+  `${tuilesCrunchy} tuiles`);
+  const series = await pageAv.locator('.av-select option').allTextContents();
+  check('le second niveau propose les franchises', /One Piece|Naruto|Solo Leveling/.test(series.join(', ')),
+  series.slice(0, 6).join(' | '));
+  const sections = await pageAv.locator('.av-sec-head').allTextContents();
+  check('une plateforme choisie range les images par franchise',
+    sections.length > 1 && /One Piece|Naruto|Solo Leveling|Demon Slayer/i.test(sections.join(' ')),
+    `${sections.length} section(s) : ${sections.slice(0, 4).join(', ')}`);
+  await pageAv.locator('.av-cat', { hasText: 'Toutes' }).click();
+  await pageAv.waitForTimeout(600);
+  const aPlat = await pageAv.locator('.av-sec-head').allTextContents();
+  check('la vue d’ensemble est groupée par plateforme',
+    ['Disney+', 'Crunchyroll', 'Netflix'].every((p3) => aPlat.some((h) => h.includes(p3))),
+    aPlat.slice(0, 5).join(', '));
+  await pageAv.locator('.av-cat', { hasText: 'Toutes' }).click();
+  await pageAv.waitForTimeout(700);
+
   if (total > 240) {
     await pageAv.locator('.av-more').click();
     await pageAv.waitForTimeout(600);
     const plusDeTuiles = await pageAv.locator('.av-tile').count();
     check('« Afficher plus » atteint la suite du catalogue', plusDeTuiles >= Math.min(total, 480), `${plusDeTuiles} tuiles`);
   }
-  await pageAv.waitForFunction(() => {
-    const imgs = [...document.querySelectorAll('.av-tile img')];
-    return imgs.some((e) => e.complete && e.naturalWidth > 0);
-  }, null, { timeout: 20000 });
-  const chargees = await pageAv.locator('.av-tile img').evaluateAll((els) => els.filter((e) => e.complete && e.naturalWidth > 0).length);
-  check('les fichiers du dépôt s’affichent réellement en avatar', chargees > 0, `${chargees}/${tuiles}`);
+  // Les 659 fichiers ne vivent que sur la branche gh-pages : un build local peut
+  // fort logiquement répondre 404. On n'exige des pixels que là où le fichier
+  // existe vraiment — sinon la vérification passerait en trompant tout le monde.
+  const dispo = await pageAv.evaluate(async () => {
+    const img = document.querySelector('.av-tile img');
+    if (!img) return 'aucune tuile';
+    const url = img.currentSrc || img.getAttribute('src');
+    // Un serveur de prévisualisation renvoie index.html (200) sur les chemins
+    // inconnus : seul le type du contenu dit si le fichier image existe.
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      const type = r.headers.get('content-type') || '';
+      return `${r.status} ${type.split(';')[0]}`;
+    } catch { return 'réseau'; }
+  });
+  if (/^200 image\//.test(dispo)) {
+    await pageAv.waitForFunction(() => {
+      const imgs = [...document.querySelectorAll('.av-tile img')];
+      return imgs.some((e) => e.complete && e.naturalWidth > 0);
+    }, null, { timeout: 20000 });
+    const chargees = await pageAv.locator('.av-tile img').evaluateAll((els) => els.filter((e) => e.complete && e.naturalWidth > 0).length);
+    check('les fichiers du dépôt s’affichent réellement en avatar', chargees > 0, `${chargees}/${tuiles}`);
+  } else {
+    console.log(`  · pixels non contrôlés ici : l’image répond ${dispo} (build local sans les fichiers publiés)`);
+  }
 
+  // Le profil n'est écrit qu'au clic sur « Terminé » : on lit après, pas avant.
   await pageAv.locator('.av-tile').first().click();
+  await pageAv.waitForTimeout(400);
   await pageAv.locator('.av-overlay [aria-label="Fermer le sélecteur"]').click();
-  await pageAv.waitForTimeout(500);
-  const srcChoix = await pageAv.locator('.pf-avatar-btn img').getAttribute('src');
-  check('l’avatar choisi pointe sur le fichier publié', /images\//.test(srcChoix || ''), String(srcChoix));
-
   await pageAv.getByRole('button', { name: /Terminé/ }).click();
   await pageAv.waitForTimeout(900);
+  const valeur = await pageAv.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('orion.profiles.v1') || '{}');
+    const p2 = (d.profiles || []).find((x) => x.id === d.current) || {};
+    return p2.avatar || '';
+  });
+  check('le choix est mémorisé comme un fichier publié', /^images\//.test(valeur), valeur || '(aucune valeur)');
+
   await pageAv.goto(new URL('profils', BASE).href, { waitUntil: 'domcontentloaded' });
-  await pageAv.waitForSelector('.pf-grid .pf-avatar img', { timeout: 15000 });
-  const srcFinal = await pageAv.locator('.pf-grid .pf-avatar img').evaluateAll((els) => els.map((e) => e.getAttribute('src')));
-  check('l’image survit à l’enregistrement et au rechargement', srcFinal.some((u) => /images\//.test(u || '')), JSON.stringify(srcFinal));
+  if (/^200 image\//.test(dispo)) {
+    await pageAv.waitForSelector('.pf-grid .pf-avatar img', { timeout: 15000 });
+    const srcFinal = await pageAv.locator('.pf-grid .pf-avatar img').evaluateAll((els) => els.map((e) => e.getAttribute('src')));
+    check('l’image survit à l’enregistrement et au rechargement', srcFinal.some((u) => /images\//.test(u || '')), JSON.stringify(srcFinal));
+  } else {
+    const relue = await pageAv.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('orion.profiles.v1') || '{}');
+      const p2 = (d.profiles || []).find((x) => x.id === d.current) || {};
+      return p2.avatar || '';
+    });
+    check('la valeur survit à l’enregistrement et au rechargement', relue === valeur, `${relue} vs ${valeur}`);
+  }
 }
 await ctxAv.close();
 
@@ -189,6 +256,37 @@ await page.waitForTimeout(900);
 const galTxt = (await page.locator('.page-count').textContent()) || '';
 check('la page Galerie répond sans erreur', /Aucune image|^0 image|image/.test(galTxt), galTxt);
 check('aucune erreur JS sur les deux pages', errors.length === 0, errors.slice(0, 2).join(' | '));
+
+console.log('\n【 Accueil : rangée « Tout juste ajouté » 】');
+{
+  const ctxHome = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctxHome.addInitScript(() => {
+    window.localStorage.setItem('orion.profiles.v1', JSON.stringify({
+      profiles: [{ id: '00000000-0000-4000-8000-0000000000aa', name: 'Alex', avatar: '', kid: false }],
+      current: '00000000-0000-4000-8000-0000000000aa',
+    }));
+    window.sessionStorage.setItem('orion.splash.seen', '1');
+    window.sessionStorage.setItem('orion.gate.seen', '1');
+  });
+  const pageHome = await ctxHome.newPage();
+  pageHome.on('pageerror', (e) => errors.push(String(e)));
+  await pageHome.goto(new URL('.', BASE).href, { waitUntil: 'domcontentloaded' });
+  await pageHome.waitForSelector('#rows', { timeout: 30000 });
+  await pageHome.waitForTimeout(1500);
+  const pucesHome = await pageHome.locator('.yl-gal').count();
+  if (total > 0) {
+    check('la rangée « Tout juste ajouté » apparaît avec les images publiées', pucesHome === 1, `${pucesHome}`);
+    const pastilles = await pageHome.locator('.yl-gal-rail img').count();
+    check('elle montre les dernières images ajoutées', pastilles > 0 && pastilles <= 10, `${pastilles} pastille(s)`);
+    const srcs = await pageHome.locator('.yl-gal-rail img').evaluateAll((els) => els.map((e) => e.getAttribute('src') || ''));
+    check('elles pointent sur les fichiers publiés du dépôt', srcs.every((u) => u.includes('images/')), srcs[0] || '');
+    const lien = await pageHome.locator('.yl-gal-more').getAttribute('href');
+    check('la rangée renvoie bien vers la galerie', /galerie/.test(lien || ''), lien);
+  } else {
+    check('sans images publiées, la rangée ne s’invente pas', pucesHome === 0, `${pucesHome}`);
+  }
+  await ctxHome.close();
+}
 
 await browser.close();
 console.log(`\n${pass} réussis, ${fail} échoués (PNG de test : ${sizes.big} + ${sizes.small} octets)`);

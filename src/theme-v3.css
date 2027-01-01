@@ -1185,3 +1185,83 @@ body {
 }
 .av-src em { font-style: normal; font-size: 11.5px; opacity: .7; }
 .av-src.is-on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+
+
+/* Onglet « Classement » de la zone d'ajout : une ligne par image publiée. */
+.cl-filtres { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0; }
+.cl-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, .04);
+  color: var(--text-dim);
+  font: inherit; font-size: 12.5px;
+  cursor: pointer;
+}
+.cl-chip em { font-style: normal; font-size: 11px; opacity: .65; }
+.cl-chip.is-on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.cl-outils { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.cl-q {
+  flex: 1 1 220px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, .35);
+  color: var(--text);
+  font: inherit; font-size: 13.5px;
+}
+.cl-masse { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-dim); }
+.cl-masse select, .cl-masse input {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, .35);
+  color: var(--text);
+  font: inherit; font-size: 13px;
+}
+.cl-liste {
+  display: grid;
+  gap: 8px;
+  max-height: 560px;
+  overflow: auto;
+  padding-right: 4px;
+}
+.cl-row {
+  display: grid;
+  grid-template-columns: 44px minmax(90px, 1fr) 150px minmax(120px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .02);
+}
+.cl-row img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: #12141c; }
+.cl-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.cl-row select, .cl-row input {
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, .4);
+  color: var(--text);
+  font: inherit; font-size: 12.5px;
+  min-width: 0;
+}
+.cl-devin {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-dim);
+  border: 1px dashed var(--line-strong);
+  border-radius: 99px;
+  padding: 2px 7px;
+}
+@media (max-width: 700px) {
+  .cl-row { grid-template-columns: 40px 1fr; }
+  .cl-row select, .cl-row input, .cl-devin { grid-column: 2; }
+}

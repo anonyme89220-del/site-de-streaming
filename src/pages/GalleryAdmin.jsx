@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CloudUpload, Images, KeyRound, Link2, Loader2, Lock, ShieldAlert, UploadCloud, X } from 'lucide-react';
+import { AlertTriangle, CloudUpload, Images, KeyRound, Link2, Loader2, Lock, ShieldAlert, Tags, UploadCloud, X } from 'lucide-react';
 import { GALLERY } from '../config';
 import {
   chunk, commitFiles, encodeImage, fileToBase64, formatBytes, mergeManifest, normalizeImageUrl, parseUrlList,
   readRepoFile, repoSize, sha256, slugify, textToBase64,
+
 } from '../lib/gallery';
+import { assetUrl } from '../lib/site';
+import { FRANCHISES, PLATEFORMES, classifier, couvrance, nomPlateforme } from '../data/franchises';
 
 const TOKEN_KEY = 'orion.gallery.token';
 
@@ -31,6 +34,11 @@ export default function GalleryAdmin() {
   const [log, setLog] = useState([]);
   const [error, setError] = useState('');
   const [budget, setBudget] = useState(null);
+  // Onglet « Classement » : le manifeste publié, édité image par image.
+  const [clItems, setClItems] = useState(null);
+  const [clFiltre, setClFiltre] = useState('');
+  const [clQ, setClQ] = useState('');
+  const [clLimite, setClLimite] = useState(60);
   const fileRef = useRef(null);
   const dirRef = useRef(null);
 
@@ -120,6 +128,78 @@ export default function GalleryAdmin() {
     setDone({ label: '', done: 0, total: 0 });
     setBusy('');
     say(`Prêt : ${ready} image(s) à envoyer${skipped ? `, ${skipped} ignorée(s)` : ''}.`);
+  };
+
+  const statuts = useMemo(() => couvrance(clItems || []), [clItems]);
+  const franchisesConnues = useMemo(() => {
+    const set = new Set(FRANCHISES.map((f) => f.nom));
+    (clItems || []).forEach((it) => it.franchise && set.add(it.franchise));
+    return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
+  }, [clItems]);
+
+  const chargerManifeste = async () => {
+    if (!t) { setError('Jeton GitHub requis pour lire le manifeste du dépôt.'); return; }
+    setBusy('classement');
+    setError('');
+    try {
+      const texte = await readRepoFile({ token: t, owner: target.owner, repo: target.repo, branch: target.branch, path: target.manifest });
+      const json = texte ? JSON.parse(texte) : { items: [] };
+      setClItems(json.items || []);
+      say(`Manifeste lu : ${json.items?.length || 0} entrée(s).`);
+    } catch (err) {
+      setError(err.message);
+      say(`✗ lecture du manifeste : ${err.message}`);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const regler = (file, champ, valeur) =>
+    setClItems((liste) => liste.map((it) => (it.file === file ? { ...it, [champ]: valeur } : it)));
+
+  /** Images affichées dans l'onglet : plateforme effective (écrite ou déduite) + recherche. */
+  const vue = useMemo(() => {
+    const q = clQ.trim().toLowerCase();
+    return (clItems || []).filter((it) => {
+      const devine = classifier(it.name || it.file) || {};
+      const pf = it.platform || devine.plateforme || '';
+      if (clFiltre === '—' ? !!pf : (clFiltre && pf !== clFiltre)) return false;
+      return !q || String(it.name || it.file).toLowerCase().includes(q);
+    });
+  }, [clItems, clFiltre, clQ]);
+
+  const classerEnMasse = (champ, valeur) => {
+    const cibles = new Set(vue.slice(0, clLimite).map((it) => it.file));
+    setClItems((liste) => liste.map((it) => (cibles.has(it.file) ? { ...it, [champ]: valeur } : it)));
+    say(`${cibles.size} image(s) classée(s) en ${valeur || '— à classer —'} (${champ}).`);
+  };
+
+  const publierClassement = async () => {
+    if (!clItems?.length) { setError('Rien à publier : chargez d’abord le manifeste.'); return; }
+    if (!t) { setError('Jeton GitHub requis pour écrire dans le dépôt.'); return; }
+    setBusy('publication du classement');
+    setError('');
+    const { owner, repo, branch, manifest } = target;
+    try {
+      const texte = await readRepoFile({ token: t, owner, repo, branch, path: manifest });
+      const frais = JSON.parse(texte || '{}');
+      const courant = new Map((frais.items || []).map((it) => [it.file, it]));
+      const merge = clItems.map((it) => ({ ...(courant.get(it.file) || {}), ...it }));
+      const next = mergeManifest({ items: [] }, merge);
+      await commitFiles({
+        token: t, owner, repo, branch,
+        message: `galerie: classement des images (${statuts.classes}/${next.count} sur une plateforme)`,
+        entries: [{ path: manifest, base64: textToBase64(JSON.stringify(next, null, 1)) }],
+        onNote: say,
+      });
+      say(`✓ classement publié : ${next.count} entrée(s). Le sélecteur d'avatars le lit sur /profils.`);
+      say('Patience : la liste en ligne reste ancienne jusqu’à ~10 minutes (cache GitHub Pages).');
+    } catch (err) {
+      setError(err.message);
+      say(`✗ ${err.message}`);
+    } finally {
+      setBusy('');
+    }
   };
 
   const publish = async () => {
@@ -279,6 +359,8 @@ export default function GalleryAdmin() {
               type="button" onClick={() => setMode('fichiers')}><UploadCloud size={15} /> Depuis mon ordinateur</button>
             <button className={`gal-tab-btn${mode === 'liens' ? ' is-on' : ''}`} role="tab" aria-selected={mode === 'liens'}
               type="button" onClick={() => setMode('liens')}><Link2 size={15} /> Depuis des liens</button>
+            <button className={`gal-tab-btn${mode === 'classement' ? ' is-on' : ''}`} role="tab" aria-selected={mode === 'classement'}
+              type="button" onClick={() => setMode('classement')}><Tags size={15} /> Classement des images</button>
           </div>
 
           {mode === 'fichiers' ? (
@@ -325,6 +407,94 @@ export default function GalleryAdmin() {
                 Les liens ne pèsent que quelques octets dans le dépôt : seul le fichier de liste change.
                 {remotes.length > 0 ? ` ${remotes.length} lien(s) déjà en file.` : ''}
               </p>
+            </>
+          )}
+
+          {mode === 'classement' && (
+            <>
+              <div className="gal-actions">
+                <button className="btn btn-primary" type="button" onClick={chargerManifeste} disabled={!!busy}>
+                  {busy === 'classement' ? <Loader2 size={16} className="spin" /> : <Tags size={16} />}
+                  {clItems ? 'Recharger le manifeste' : 'Lire le manifeste publié'}
+                </button>
+                {!!clItems?.length && (
+                  <button className="btn btn-ghost" type="button" onClick={publierClassement} disabled={!!busy}>
+                    {busy === 'publication du classement' ? <Loader2 size={16} className="spin" /> : <CloudUpload size={16} />}
+                    Publier le classement
+                  </button>
+                )}
+              </div>
+
+              {!clItems ? (
+                <p className="gal-note">
+                  Le classement vit dans <strong>{target.manifest}</strong>. Une image y porte déjà
+                  « platform » et « franchise » ? On l’affiche ; sinon on la déduit de son nom, et tu corriges ici.
+                </p>
+              ) : (
+                <>
+                  <p className="gal-note">
+                    {`${statuts.classes} image(s) classée(s) sur ${statuts.total} — `}
+                    {statuts.parPlateforme.map(([slug, n]) => `${nomPlateforme(slug)} ${n}`).join(' · ')}.
+                    {' '}Publier ici n’envoie aucun fichier : seule la liste change, elle pèse quelques dizaines de kilo-octets.
+                  </p>
+
+                  <div className="cl-filtres">
+                    <button type="button" className={`cl-chip${clFiltre === '' ? ' is-on' : ''}`} onClick={() => { setClFiltre(''); setClLimite(60); }}>
+                      Toutes <em>{clItems.length}</em>
+                    </button>
+                    {statuts.parPlateforme.map(([slug, n]) => (
+                      <button type="button" key={slug} className={`cl-chip${clFiltre === slug ? ' is-on' : ''}`} onClick={() => { setClFiltre(slug); setClLimite(60); }}>
+                        {nomPlateforme(slug)} <em>{n}</em>
+                      </button>
+                    ))}
+                    <button type="button" className={`cl-chip${clFiltre === '—' ? ' is-on' : ''}`} onClick={() => { setClFiltre('—'); setClLimite(60); }}>
+                      À classer <em>{statuts.aClasser}</em>
+                    </button>
+                  </div>
+
+                  <div className="cl-outils">
+                    <input className="cl-q" value={clQ} onChange={(e) => { setClQ(e.target.value); setClLimite(60); }}
+                      placeholder="Filtrer par nom (luffy, hedwig…)" aria-label="Filtrer les images" />
+                    <label className="cl-masse">
+                      <span>Classer les {Math.min(clLimite, vue.length)} affichées en</span>
+                      <select defaultValue="" onChange={(e) => { if (e.target.value) { classerEnMasse('platform', e.target.value); e.target.value = ''; } }}>
+                        <option value="">plateforme…</option>
+                        {Object.entries(PLATEFORMES).map(([slug, nom]) => <option key={slug} value={slug}>{nom}</option>)}
+                      </select>
+                      <input list="cl-franchises" placeholder="franchise…" aria-label="Franchise en masse"
+                        onKeyDown={(e) => { if (e.key === 'Enter') { classerEnMasse('franchise', e.currentTarget.value); e.currentTarget.value = ''; } }} />
+                    </label>
+                    <datalist id="cl-franchises">{franchisesConnues.map((f) => <option key={f} value={f} />)}</datalist>
+                  </div>
+
+                  <div className="cl-liste">
+                    {vue.slice(0, clLimite).map((it) => {
+                      const devine = classifier(it.name || it.file) || {};
+                      return (
+                        <div className="cl-row" key={it.file}>
+                          <img src={assetUrl(it.src || `images/${it.file}`)} alt="" loading="lazy" width="44" height="44" />
+                          <span className="cl-nom" title={it.file}>{it.name || it.file}</span>
+                          <select value={it.platform || devine.plateforme || ''} onChange={(e) => regler(it.file, 'platform', e.target.value)}>
+                            <option value="">— à classer —</option>
+                            {Object.entries(PLATEFORMES).map(([slug, nom]) => <option key={slug} value={slug}>{nom}</option>)}
+                          </select>
+                          <input list="cl-franchises" value={it.franchise || devine.franchise || ''}
+                            onChange={(e) => regler(it.file, 'franchise', e.target.value)} placeholder="franchise" aria-label="Franchise" />
+                          {!it.platform && <span className="cl-devin" title="Déduit du nom, non écrit dans le manifeste">déduit</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {vue.length > clLimite && (
+                    <div className="gal-actions">
+                      <button className="btn btn-ghost" type="button" onClick={() => setClLimite((n) => n + 120)}>
+                        Afficher {Math.min(120, vue.length - clLimite)} images de plus
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
             </>
           )}
 
