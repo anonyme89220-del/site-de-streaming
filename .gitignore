@@ -13,3 +13,6 @@ coverage
 npm-debug.log*
 
 .test
+
+# Captures d'écran de verification (ne pas versionner : elles grossissent le depot).
+captures/
