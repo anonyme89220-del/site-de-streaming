@@ -118,7 +118,8 @@ await page.waitForSelector('.av-overlay .av-src', { timeout: 15000 });
 
 const onglet = page.locator('.av-src', { hasText: 'Mes images publiées' });
 check('le sélecteur propose « Mes images publiées »', await onglet.count() === 1);
-const total = await page.evaluate(async () => (await (await fetch('/data/gallery.json', { cache: 'no-store' })).json()).count);
+const urlManifeste = new URL('data/gallery.json', BASE).href;
+const total = await page.evaluate(async (u) => (await (await fetch(u, { cache: 'no-store' })).json()).count, urlManifeste);
 const nbOnglet = Number(((await onglet.textContent()) || '').replace(/\D+/g, ''));
 check('l’onglet annonce le nombre d’images publiées', nbOnglet === total, `${nbOnglet} vs ${total}`);
 
@@ -128,7 +129,17 @@ const tuiles = await page.locator('.av-tile').count();
 check('les images publiées s’affichent comme avatars', total === 0 || tuiles > 0,
   total === 0 ? 'manifeste local vide : rien à proposer, normal' : `${tuiles} tuile(s)`);
 if (total > 0) {
-  check('toutes les images publiées sont proposées', tuiles >= Math.min(total, 240), `${tuiles} vs ${total}`);
+  check('la première page couvre bien 240 images', tuiles >= Math.min(total, 240), `${tuiles} vs ${total}`);
+  if (total > 240) {
+    await page.locator('.av-more').click();
+    await page.waitForTimeout(600);
+    const plusDeTuiles = await page.locator('.av-tile').count();
+    check('« Afficher plus » atteint la suite du catalogue', plusDeTuiles >= Math.min(total, 480), `${plusDeTuiles} tuiles`);
+  }
+  await page.waitForFunction(() => {
+    const imgs = [...document.querySelectorAll('.av-tile img')];
+    return imgs.some((e) => e.complete && e.naturalWidth > 0);
+  }, null, { timeout: 20000 });
   const chargees = await page.locator('.av-tile img').evaluateAll((els) => els.filter((e) => e.complete && e.naturalWidth > 0).length);
   check('les fichiers du dépôt s’affichent réellement en avatar', chargees > 0, `${chargees}/${tuiles}`);
 

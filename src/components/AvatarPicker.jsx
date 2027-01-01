@@ -115,12 +115,20 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
 
   const sections = useMemo(() => {
     if (!grouped) return [];
+    // Une seule catégorie (cas de « Mes images publiées ») : on suit la page
+    // courante au lieu de couper à SECTION, sinon les images du fond sont
+    // inatteignables — l'utilisateur ne voit jamais 563 de ses 659 images.
+    const parSection = categories.length <= 1 ? limit : SECTION;
     return categories.map(([name, count]) => ({
       name,
       count,
-      rows: pool.filter((a) => a.category === name).slice(0, SECTION),
+      rows: pool.filter((a) => a.category === name).slice(0, parSection),
     }));
-  }, [grouped, categories, pool]);
+  }, [grouped, categories, pool, limit]);
+
+  const affichees = grouped ? sections.reduce((n, sec) => n + sec.rows.length, 0) : visible.length;
+  const reste = filtered.length - affichees;
+  const plus = reste > 0;
 
   return (
     <div className="av-overlay" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
@@ -142,10 +150,22 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
         </header>
 
         <div className="av-sources" role="tablist" aria-label="Source des avatars">
-          <button type="button" role="tab" aria-selected={source === 'netflix'} className={`av-src ${source === 'netflix' ? 'is-on' : ''}`} onClick={() => setSource('netflix')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={source === 'netflix'}
+            className={`av-src ${source === 'netflix' ? 'is-on' : ''}`}
+            onClick={() => { setSource('netflix'); setCategory(''); setShow(''); setLimit(PAGE); }}
+          >
             Avatars Netflix <em>{avatars.length}</em>
           </button>
-          <button type="button" role="tab" aria-selected={source === 'galerie'} className={`av-src ${source === 'galerie' ? 'is-on' : ''}`} onClick={() => setSource('galerie')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={source === 'galerie'}
+            className={`av-src ${source === 'galerie' ? 'is-on' : ''}`}
+            onClick={() => { setSource('galerie'); setCategory(''); setShow(''); setLimit(PAGE); }}
+          >
             <Images size={14} /> Mes images publiées <em>{gallery.length}</em>
           </button>
         </div>
@@ -191,23 +211,30 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
           ))}
         </div>
 
-        {!loading && filtered.length === 0 ? (
+        {!busy && filtered.length === 0 ? (
           <p className="av-none">{pool.length === 0 && source === 'galerie'
             ? 'Aucune image publiée pour l’instant : publiez-en depuis la zone d’ajout de la galerie.'
             : `Aucun résultat pour « ${query} » dans cette catégorie. Essaie un autre nom.`}</p>
         ) : (
           <div className="av-scroll" ref={scrollRef}>
             {grouped ? (
-              sections.map((sec) => (
-                <section key={sec.name} className="av-section">
-                  <h4 className="av-sec-head">
-                    {sec.name} <em>{sec.count}</em>
-                  </h4>
-                  <ul className="av-grid">
-                    {sec.rows.map((a) => <Tile key={a.id} a={a} />)}
-                  </ul>
-                </section>
-              ))
+              <>
+                {sections.map((sec) => (
+                  <section key={sec.name} className="av-section">
+                    <h4 className="av-sec-head">
+                      {sec.name} <em>{sec.count}</em>
+                    </h4>
+                    <ul className="av-grid">
+                      {sec.rows.map((a) => <Tile key={a.id} a={a} />)}
+                    </ul>
+                  </section>
+                ))}
+                {plus && (
+                  <button type="button" className="btn btn-ghost av-more" onClick={() => setLimit((l) => l + PAGE)}>
+                    Afficher {Math.min(PAGE, reste)} {source === 'galerie' ? 'image' + (Math.min(PAGE, reste) > 1 ? 's' : '') + ' de plus' : 'avatars de plus'}
+                  </button>
+                )}
+              </>
             ) : (
               <>
                 <ul className="av-grid">
@@ -215,7 +242,7 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
                 </ul>
                 {visible.length < filtered.length && (
                   <button type="button" className="btn btn-ghost av-more" onClick={() => setLimit((l) => l + PAGE)}>
-                    Afficher {Math.min(PAGE, filtered.length - visible.length)} avatars de plus
+                    Afficher {Math.min(PAGE, reste)} avatars de plus
                   </button>
                 )}
               </>
