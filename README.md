@@ -1,0 +1,117 @@
+# ORION — plateforme de streaming (films · séries · sagas · TV en direct)
+
+Site de streaming **front-end complet**, design sombre « cinéma » épuré, propulsé par :
+
+- **TMDB API v3** — catalogue, métadonnées FR, tendances, collections (sagas), recherche
+- **Fluxora** — lecteur vidéo (embed Zenix, clé PK V2) + **API publique des chaînes TV en direct**
+- **React 18 + Vite 6 + React Router 6** — aucune base de données, aucun backend obligatoire
+
+> ⚠️ ORION n'héberge aucun fichier vidéo. Les flux sont servis par Fluxora, les métadonnées par TMDB.
+
+---
+
+## ✨ Fonctionnalités
+
+| Page | Route | Contenu |
+| --- | --- | --- |
+| Accueil | `/` | Héro cinématique auto-rotatif (7 à la une), Top 10 classé, dernières sorties, films/séries populaires, accès rapides, chaînes TV en direct, reprise de lecture |
+| Films | `/films` | Grille paginée + filtres genres / année / tri (populaire, récent, mieux noté, A→Z) |
+| Séries | `/series` | Idem, type `tv` |
+| TV en direct | `/tv` | **~1 000 chaînes** (catalogue Fluxora), recherche instantanée, filtres pays + thème, mise en avant |
+| Lecture TV | `/tv/watch/:slug` | iframe `/embed/tv/{slug}`, chaînage précédent/suivant, rail de chaînes voisines |
+| Sagas | `/sagas` | 21 collections TMDB (Marvel, Star Wars, Harry Potter, Dune, John Wick…), films triés par date de sortie, dépliage animé |
+| Fiche titre | `/title/:type/:id` | Backdrop, infos, casting, fiche technique, bande-annonce YouTube, onglets, sélecteur de saisons/épisodes, VF/VO, ajout à ma liste |
+| Regarder | `/watch/:type/:id` | Lecteur Fluxora plein cadre, VF/VO, enchaînement d'épisodes S/E, sauvegarde de progression |
+| Recherche | `/recherche?q=` | Onglets Tout / Films / Séries / Chaînes TV |
+| Ma liste | `/ma-liste` | Favoris + lecture en cours, persistés en `localStorage` |
+
+Recherche globale en overlay (**Ctrl/⌘ + K**), header translucide qui se densifie au scroll, entièrement responsive (mobile → 4K), `prefers-reduced-motion` respecté.
+
+## 🚀 Démarrage
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+```
+
+### Scripts
+
+```bash
+npm run build        # production → dist/
+npm run preview      # sert le build
+npm run smoke        # rend les 11 routes (React 18 SSR) et vérifie qu'aucune ne plante
+npm run check        # build + smoke
+```
+
+## 🔧 Configuration
+
+Tout est centralisé dans [`src/config.js`](src/config.js) :
+
+| Variable | Rôle |
+| --- | --- |
+| `TMDB_API_KEY` | Clé API v3 TMDB (catalogue + images) |
+| `FLUXORA_PK` | Clé PK V2 Fluxora → mode premium du lecteur Zenix |
+
+URL du lecteur :
+
+```
+https://fluxora.sbs/embed/zenix?tmdb=ID&type=movie&lang=vf&pk=CLE_PK_V2
+https://fluxora.sbs/embed/zenix?tmdb=ID&type=tv&season=1&episode=1&lang=vf&pk=CLE_PK_V2
+https://fluxora.sbs/embed/tv/{slug}
+```
+
+APIs Fluxora publiques utilisées (CORS ouvert, aucune clé) :
+
+- `GET /api/tv/channels?page=1&per_page=100` → `{ success, data[{slug,name,category,country,logo,embed_url,active}], pagination }`
+- `GET /api/tv/logo/{slug}.svg` → logo généré si l'origine est absente
+- `GET /api/releases`, `GET /api/catalogue`, `GET /api/calendar` (exploitables pour un fil « nouveautés »)
+
+### Sécurité des clés
+
+Dans cette version, les clés vivent dans le bundle client car TMDB autorise les clés
+`api_key` publiques et que Fluxora conçoit le PK comme une clé d'intégration de site.
+Pour un déploiement à forte audience, déplacez `TMDB_API_KEY` derrière une fonction
+serverless (Netlify/Vercel/Cloudflare Worker) qui relaie les appels TMDB, et laissez
+seule la clé `FLUXORA_PK` côté client.
+
+## 🗂️ Structure
+
+```
+orion-stream/
+├── index.html
+├── vite.config.js
+├── public/
+│   └── favicon.svg
+├── scripts/
+│   └── smoke.jsx           # rendu des 11 routes
+└── src/
+    ├── main.jsx            # montage + reprise de deep-link
+    ├── App.jsx             # routes
+    ├── config.js           # clés & sagas
+    ├── styles.css          # design system complet
+    ├── lib/
+    │   ├── tmdb.js         # client TMDB
+    │   └── fluxora.js      # embeds + catalogue TV
+    ├── context/
+    │   └── LibraryContext.jsx  # favoris, progression, VF/VO (localStorage)
+    ├── components/
+    │   ├── Header.jsx  Footer.jsx  Layout.jsx
+    │   ├── Hero.jsx  MediaCard.jsx  MediaRow.jsx
+    │   └── Player.jsx  ChannelCard.jsx
+    └── pages/
+        ├── Home.jsx  Catalog.jsx  Detail.jsx  Watch.jsx
+        ├── TV.jsx  TVWatch.jsx  Sagas.jsx  Search.jsx
+        └── MyList.jsx  NotFound.jsx
+```
+
+## 🌐 Déploiement
+
+**GitHub Pages** — un workflow est fourni (`.github/workflows/deploy.yml`) : push sur `main` → build → Pages.
+Active *Settings → Pages → Source : GitHub Actions*. Le workflow duplique `index.html` en `404.html` : les liens profonds (/films, /tv/…) fonctionnent, et `src/main.jsx` détecte automatiquement le sous-dossier `/repo/` des sites de projet.
+
+**Netlify / Vercel** — build `npm run build`, dossier public `dist`, SPA fallback `/* → /index.html` 200.
+
+## 🙏 Crédits
+
+Données et images : [The Movie Database](https://www.themoviedb.org/) (TMDB). Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.
+Lecteur vidéo et chaînes TV en direct : [Fluxora](https://fluxora.sbs/).
