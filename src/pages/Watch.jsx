@@ -5,12 +5,14 @@ import Player from '../components/Player';
 import MediaCard from '../components/MediaCard';
 import { useLibrary } from '../context/LibraryContext';
 import { tmdb, titleOf } from '../lib/tmdb';
+import { checkAvailability } from '../lib/fluxora';
 
 export default function Watch() {
   const { type = 'movie', id } = useParams();
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState(null);
   const [related, setRelated] = useState([]);
+  const [avail, setAvail] = useState(null);
   const navigate = useNavigate();
   const { lang, setLang, isFavorite, toggleFavorite, saveProgress } = useLibrary();
 
@@ -30,6 +32,14 @@ export default function Watch() {
       .catch(() => {});
     return () => { alive = false; };
   }, [type, id]);
+
+  // Disponibilités vérifiées : null = inconnu (jamais bloquant, jamais masqué).
+  useEffect(() => {
+    let alive = true;
+    setAvail(null);
+    checkAvailability({ tmdb: id, type, season, episode }).then((d) => alive && setAvail(d));
+    return () => { alive = false; };
+  }, [id, type, season, episode]);
 
   useEffect(() => {
     if (!data) return;
@@ -79,6 +89,10 @@ export default function Watch() {
           <h1>{data ? titleOf(data) : 'Chargement…'}</h1>
         </div>
         <div className="watch-tools">
+          <span className="avail-badges" title="Disponibilités vérifiées par Fluxora">
+            <span className={`avail ${avail?.vf === true ? 'yes' : avail?.vf === false ? 'no' : ''}`}>VF</span>
+            <span className={`avail ${avail?.vo === true ? 'yes' : avail?.vo === false ? 'no' : ''}`}>VO</span>
+          </span>
           <div className="lang-switch" role="group" aria-label="Version">
             <button className={lang === 'vf' ? 'is-on' : ''} onClick={() => setLang('vf')}>VF</button>
             <button className={lang === 'vo' ? 'is-on' : ''} onClick={() => setLang('vo')}>VO</button>
