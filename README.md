@@ -97,9 +97,15 @@ champ est vide, aucune requête n'est émise et rien ne s'affiche.
 ## 🐙 Mise sur GitHub
 
 ```bash
-# jeton fine-grained requis : Contents = Read/Write (+ Administration si le repo n'existe pas)
-GITHUB_TOKEN=github_pat_xxxxxxxx ./scripts/push-github.sh orion-stream public
+# jeton fine-grained requis : Contents = Read and Write
+# (+ Administration = Read and Write seulement si le dépôt doit être créé)
+GITHUB_TOKEN=github_pat_xxxxxxxx ./scripts/push-github.sh site-de-streaming public
 ```
+
+Diagnostic de permissions déjà effectué sur ce compte : un jeton **Contents = Read-only**
+lit le dépôt (`info/refs` → 200, `branches` → 200) mais GitHub refuse l'écriture
+(`git-receive-pack` → 403, `POST /git/refs` → 403, `PUT /contents/…` → 403) et la
+création de dépôt (`POST /user/repos` → 403). Il faut donc **Contents : Read and write**.
 
 Le script lit le login du jeton, **crée le dépôt s'il n'existe pas**, pousse la branche
 courante, puis réécrit `origin` avec une URL propre (le jeton n'est jamais stocké dans
@@ -108,8 +114,12 @@ courante, puis réécrit `origin` avec une URL propre (le jeton n'est jamais sto
 ```bash
 git init -b main && git add -A
 git commit -m "feat: ORION — streaming (TMDB + Fluxora)"
-git remote add origin https://github.com/<owner>/orion-stream.git
+git remote add origin https://github.com/<owner>/site-de-streaming.git
 git push -u origin main
+
+# ou sans réseau local : bundle git complet (histoire vérifiée « complete »)
+git clone /chemin/orion-main.bundle site-de-streaming && cd site-de-streaming
+git remote add origin https://github.com/<owner>/site-de-streaming.git && git push -u origin main
 ```
 
 ## 🗂️ Structure

@@ -2,12 +2,13 @@
 # Pousse ORION sur GitHub et crée le dépôt s'il n'existe pas.
 #
 #   GITHUB_TOKEN=github_pat_xxx ./scripts/push-github.sh [nom-du-depot] [public|private]
+#   Défaut : site-de-streaming (dépôt déjà créé sur le compte GitHub).
 #
 # Le jeton n'est JAMAIS écrit dans .git/config : il n'est utilisé que le temps de
 # la commande push, puis la remote est réécrite avec une URL propre.
 set -euo pipefail
 
-REPO="${1:-orion-stream}"
+REPO="${1:-site-de-streaming}"
 VISIBILITY="${2:-public}"
 BRANCH="$(git symbolic-ref --short HEAD)"
 API="https://api.github.com"
