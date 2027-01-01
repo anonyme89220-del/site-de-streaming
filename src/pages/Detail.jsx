@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Play, Plus, Check, Star, Clock, Calendar, Globe2, ChevronDown,
+  Play, Check, Star, Clock, Calendar, Globe2, ChevronDown,
   Users, Clapperboard, Tv, Loader2, Heart, Share2, CheckCheck,
 } from 'lucide-react';
 import MediaCard from '../components/MediaCard';

@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Heart, CheckCheck, ListVideo, ShieldQuestion
 import Player from '../components/Player';
 import MediaCard from '../components/MediaCard';
 import { useLibrary } from '../context/LibraryContext';
-import { tmdb, img, titleOf } from '../lib/tmdb';
+import { tmdb, titleOf } from '../lib/tmdb';
 
 export default function Watch() {
   const { type = 'movie', id } = useParams();
