@@ -39,7 +39,7 @@ export const runtimeOf = (minutes) => {
   return h ? `${h}h ${String(m).padStart(2, '0')}min` : `${m}min`;
 };
 
-export async function getGenres(mediaType = 'movie') {
+export async function getGenres() {
   if (genreCache) return genreCache;
   const [movies, tv] = await Promise.all([
     tmdb('/genre/movie/list'),

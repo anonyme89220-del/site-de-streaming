@@ -33,7 +33,7 @@ export async function getAllChannels({ force = false } = {}) {
   if (channelsCache && !force) return channelsCache;
   const channels = [];
   let page = 1;
-  let totalPages = 1;
+  let totalPages;
   do {
     const res = await fetch(`${FLUXORA_BASE}/api/tv/channels?page=${page}&per_page=100`);
     if (!res.ok) throw new Error(`Chaînes TV indisponibles (${res.status})`);

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Loader2, Search as SearchIcon } from 'lucide-react';
 import MediaCard from '../components/MediaCard';
 import ChannelCard from '../components/ChannelCard';
-import { multiSearch, titleOf, typeOf, yearOf, img } from '../lib/tmdb';
+import { multiSearch, typeOf } from '../lib/tmdb';
 import { getAllChannels } from '../lib/fluxora';
 
 const TABS = [
