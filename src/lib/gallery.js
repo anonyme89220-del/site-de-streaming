@@ -116,6 +116,10 @@ export async function encodeImage(file, { maxSide = 720, quality = 0.82 } = {}) 
 
 async function gh(token, path, options = {}) {
   const res = await fetch(`${API}${path}`, {
+    // GitHub répond « cache-control: private, max-age=60 » sur ses GET : sans ceci,
+    // la relecture de la référence après un 422 ressert la même valeur périmée et la
+    // reprise échoue identiquement — le « Update is not a fast forward » persiste.
+    cache: 'no-store',
     ...options,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -189,15 +193,15 @@ async function mapPool(items, limit, worker, onEach) {
  * et sont gardés en mémoire, on relit la référence et on reconstruit le commit
  * par-dessus le nouveau sommet, jusqu'à 4 tentatives.
  */
-export async function commitFiles({ token, owner, repo, branch, message, entries, onProgress, onNote, attempts = 4 }) {
+export async function commitFiles({ token, owner, repo, branch, message, entries, onProgress, onNote, attempts = 8 }) {
   if (!entries.length) return null;
   const blobShas = new Map();
   let lastErr = null;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      const ref = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/ref/heads/${branch}`));
-      const parentSha = ref.object.sha;
-      const parent = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/commits/${parentSha}`));
+      // Les blobs d'abord : c'est la partie longue (des secondes pour un lot). La
+      // référence n'est lue qu'à la dernière minute, juste avant de la poser, pour
+      // que la fenêtre où quelqu'un d'autre peut publier soit la plus courte possible.
       const trees = await mapPool(entries, 3, async (e) => {
         let sha = blobShas.get(e.path);
         if (!sha) {
@@ -210,6 +214,12 @@ export async function commitFiles({ token, owner, repo, branch, message, entries
         }
         return { path: e.path, mode: '100644', type: 'blob', sha };
       }, (done) => onProgress?.({ phase: 'envoi', done, total: entries.length }));
+      // Le ?t= est là pour rendre l'URL unique : même si un cache (navigateur,
+      // mandataire, service worker) s'accrochait à cache-control: max-age=60, la
+      // lecture revient fraîche et la reprise a une chance d'aboutir.
+      const ref = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/ref/heads/${branch}?t=${Date.now()}`));
+      const parentSha = ref.object.sha;
+      const parent = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/commits/${parentSha}`));
       const tree = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/trees`, {
         method: 'POST',
         body: JSON.stringify({ base_tree: parent.tree.sha, tree: trees }),
@@ -239,8 +249,8 @@ export async function commitFiles({ token, owner, repo, branch, message, entries
       const refRejected = err.refUpdate
         && (err.status === 422 || err.status === 409 || (err.status >= 500 && err.status < 600));
       if (!refRejected || attempt === attempts) throw err;
-      onNote?.(`La branche a bougé pendant l’envoi — quelqu’un d’autre a publié. Reprise ${attempt}/${attempts - 1}…`);
-      await new Promise((r) => setTimeout(r, 900 * attempt));
+      onNote?.(`La branche a bougé pendant l’envoi (sommet ${String(err.headSha || 'inconnu').slice(0, 7)}). Reprise ${attempt}/${attempts - 1}…`);
+      await new Promise((r) => setTimeout(r, 400 * attempt));
     }
   }
   throw lastErr;

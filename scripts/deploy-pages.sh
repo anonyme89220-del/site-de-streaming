@@ -53,8 +53,27 @@ git clone --quiet --depth 1 --branch "$PAGES_BRANCH" \
   "https://x-access-token:${GITHUB_TOKEN}@github.com/${OWNER}/${REPO}.git" "$WORK/pages" 2>/dev/null \
   || { mkdir -p "$WORK/pages"; git -C "$WORK/pages" init -q; git -C "$WORK/pages" checkout -q --orphan "$PAGES_BRANCH"; }
 
+# La galerie vit SUR cette branche (images/ + data/gallery.json envoyés depuis la
+# page /maj-galerie), alors que dist/ ne les connaît pas : sans sauvegarde, chaque
+# reconstruction du site effacerait la galerie des visiteurs.
+KEEP="$WORK/keep"; mkdir -p "$KEEP/images" "$KEEP/data"
+[ -d "$WORK/pages/images" ] && cp -R "$WORK/pages/images/." "$KEEP/images/" 2>/dev/null
+[ -f "$WORK/pages/data/gallery.json" ] && cp "$WORK/pages/data/gallery.json" "$KEEP/data/gallery.json"
+KEEP_ITEMS=$(python3 -c "import json;print(len(json.load(open('$KEEP/data/gallery.json')).get('items',[])))" 2>/dev/null || echo 0)
+
 find "$WORK/pages" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp -R dist/. "$WORK/pages/"
+
+if [ -n "$(ls -A "$KEEP/images" 2>/dev/null)" ]; then
+  mkdir -p "$WORK/pages/images"
+  cp -R "$KEEP/images/." "$WORK/pages/images/"
+  echo "→ Galerie conservée : $(ls "$WORK/pages/images" | wc -l) image(s)."
+fi
+if [ "${KEEP_ITEMS:-0}" -gt 0 ]; then
+  mkdir -p "$WORK/pages/data"
+  cp "$KEEP/data/gallery.json" "$WORK/pages/data/gallery.json"
+  echo "→ Manifeste de galerie conservé : $KEEP_ITEMS entrée(s)."
+fi
 git -C "$WORK/pages" add -A
 if git -C "$WORK/pages" diff --cached --quiet; then
   echo "✓ Rien à publier (build identique)."
