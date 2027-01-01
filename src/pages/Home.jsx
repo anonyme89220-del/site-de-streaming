@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Flame, Clock, Film, Tv, Sparkles, Clapperboard, RefreshCw } from 'lucide-react';
 import Hero from '../components/Hero';
 import MediaRow from '../components/MediaRow';
-import ChannelCard from '../components/ChannelCard';
+import ChannelRail from '../components/ChannelRail';
 import { useLibrary } from '../context/LibraryContext';
 import { getTrending, getNowPlaying, getPopularMovies, getPopularTV, getTopRated, getGenres } from '../lib/tmdb';
 import { getAllChannels } from '../lib/fluxora';
@@ -25,13 +25,12 @@ export default function Home() {
     setError(false);
     (async () => {
       try {
-        const [t, np, mv, tv, g, ch] = await Promise.all([
+        const [t, np, mv, tv, g] = await Promise.all([
           getTrending('week'),
           getNowPlaying(),
           getPopularMovies(),
           getPopularTV(),
           getGenres(),
-          getAllChannels({ force: reload > 0 }),
         ]);
         if (!alive) return;
         setTrending((t.results || []).filter((r) => r.backdrop_path && (r.media_type === 'movie' || r.media_type === 'tv')).slice(0, 7));
@@ -39,8 +38,9 @@ export default function Home() {
         setMovies(mv.results || []);
         setSeries(tv.results || []);
         setGenres(g);
-        setChannels(ch);
+        // le catalogue TV (10 pages) ne doit pas retarder l'affichage du héro
         getTopRated('movie', 1).then((d) => alive && setBest(d.results || [])).catch(() => {});
+        getAllChannels({ force: reload > 0 }).then((ch) => { if (alive) setChannels(ch); }).catch(() => {});
       } catch {
         if (alive) setError(true);
       }
@@ -93,20 +93,12 @@ export default function Home() {
 
         <MediaRow title="Films populaires" items={movies} type="movie" viewAll="/films" />
 
-        {picks.length > 0 && (
-          <section className="row-section">
-            <div className="row-head">
-              <div>
-                <span className="section-eyebrow"><span className="live-inline" /><Clock size={11} /> En direct maintenant</span>
-                <h2 className="section-title">Chaînes TV</h2>
-              </div>
-              <Link to="/tv" className="text-link">Toutes les chaînes</Link>
-            </div>
-            <div className="channel-rail">
-              {picks.map((c) => <ChannelCard key={c.slug} channel={c} />)}
-            </div>
-          </section>
-        )}
+        <ChannelRail
+          channels={picks}
+          title="Chaînes TV"
+          hint="En direct maintenant"
+          actions={<Link to="/tv" className="text-link">Toutes les chaînes</Link>}
+        />
 
         <MediaRow title="Séries suivies" items={series} type="tv" viewAll="/series" />
         <MediaRow title="Les mieux notés" subtitle="Tous temps" items={best} type="movie" viewAll="/films?sort=note" />

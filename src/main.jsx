@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import ErrorBoundary from './components/ErrorBoundary';
 import { LibraryProvider } from './context/LibraryContext';
 import './styles.css';
 
@@ -28,10 +29,12 @@ const base = basename();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <LibraryProvider>
-      <BrowserRouter basename={base}>
-        <App />
-      </BrowserRouter>
-    </LibraryProvider>
+    <ErrorBoundary>
+      <LibraryProvider>
+        <BrowserRouter basename={base}>
+          <App />
+        </BrowserRouter>
+      </LibraryProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 );

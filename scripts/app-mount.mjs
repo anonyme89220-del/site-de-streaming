@@ -1,0 +1,187 @@
+/* eslint-disable no-console */
+/**
+ * Test de montage CLIENT réel (jsdom) : monte l'application complète, laisse
+ * les useEffect tourner, alimente les API par un faux fetch, et vérifie que
+ * l'écran n'est pas vide. C'est le test qui manquait : le smoke SSR ne rend
+ * jamais l'état « données reçues » (les useEffect n'y tournent pas).
+ *
+ * Lancer via `npm run test:app`.
+ */
+import { JSDOM } from 'jsdom';
+import React from 'react';
+
+const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'https://orion.test/' });
+globalThis.window = dom.window;
+globalThis.document = dom.window.document;
+globalThis.navigator = dom.window.navigator;
+globalThis.HTMLElement = dom.window.HTMLElement;
+globalThis.Node = dom.window.Node;
+globalThis.Event = dom.window.Event;
+globalThis.MouseEvent = dom.window.MouseEvent;
+globalThis.CustomEvent = dom.window.CustomEvent;
+globalThis.KeyboardEvent = dom.window.KeyboardEvent;
+globalThis.getComputedStyle = dom.window.getComputedStyle;
+globalThis.localStorage = dom.window.localStorage;
+globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 0);
+globalThis.cancelAnimationFrame = clearTimeout;
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+/* ---------- faux backends (formes réelles TMDB / Fluxora) ---------- */
+const movie = (id, title) => ({
+  id, title, overview: 'Un résumé assez long pour remplir la fiche du film.',
+  poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg`,
+  vote_average: 7.5 + (id % 20) / 10, release_date: '2025-06-12', genre_ids: [28, 12], media_type: 'movie',
+});
+const serie = (id, name) => ({
+  id, name, overview: 'Une série.', poster_path: `/s${id}.jpg`, backdrop_path: `/sb${id}.jpg`,
+  vote_average: 8.1, first_air_date: '2024-02-01', genre_ids: [18], media_type: 'tv',
+});
+const CHANNELS = [
+  { slug: 'tf1-fhd-b', name: 'TF1 FHD', category: 'Généralistes', country: 'France', logo: '/x.svg' },
+  { slug: 'france-2-hd-b', name: 'FRANCE 2 HD', category: 'Généralistes', country: 'France', logo: '/x.svg' },
+  { slug: 'arte-fhd-s', name: 'ARTE FHD', category: 'Documentaire', country: 'France', logo: '/x.svg' },
+  { slug: 'bein-sports-1-fhd-b', name: 'BEIN SPORTS 1 FHD', category: 'Sport', country: 'France', logo: '/x.svg' },
+  { slug: 'chaine-inconnue-77', name: 'CHAINE INCONNUE 77', category: 'Sport', country: 'France', logo: 'https://fluxora.sbs/api/tv/logo/chaine-inconnue-77.svg' },
+  { slug: 'm6-fhd-b', name: 'M6 FHD', category: 'Généralistes', country: 'France', logo: '/x.svg' },
+];
+const ROUTES = {
+  '/trending/all/week': { results: [movie(1, 'Dune'), serie(2, 'Severance'), movie(3, 'Oppenheimer')] },
+  '/movie/now_playing': { results: [movie(4, 'Nouveauté A'), movie(5, 'Nouveauté B')] },
+  '/movie/popular': { results: Array.from({ length: 12 }, (_, i) => movie(100 + i, `Populaire ${i}`)) },
+  '/tv/popular': { results: Array.from({ length: 8 }, (_, i) => serie(200 + i, `Série ${i}`)) },
+  '/movie/top_rated': { results: Array.from({ length: 6 }, (_, i) => movie(300 + i, `Culte ${i}`)) },
+  '/genre/movie/list': { genres: [{ id: 28, name: 'Action' }, { id: 12, name: 'Aventure' }] },
+  '/genre/tv/list': { genres: [{ id: 18, name: 'Drame' }] },
+};
+globalThis.fetch = async (url) => {
+  const u = String(url);
+  if (u.includes('/api/tv/channels')) {
+    return { ok: true, status: 200, json: async () => ({ success: true, data: CHANNELS, pagination: { page: 1, per_page: 100, total: CHANNELS.length, total_pages: 1 } }) };
+  }
+  if (u.includes('/api/tv/')) return { ok: true, status: 200, json: async () => ({ success: true, data: [] }) };
+  if (u.includes('fluxora.sbs')) return { ok: true, status: 200, json: async () => ({ success: true, data: [], pagination: { total_pages: 1 } }) };
+  const path = new URL(u).pathname.replace(/^\/3/, '');
+  const hit = ROUTES[path];
+  if (hit) return { ok: true, status: 200, json: async () => hit };
+  if (path.startsWith('/movie/') || path.startsWith('/tv/') || path.startsWith('/person/')) {
+    const id = Number(path.split('/')[2]);
+    const base = { ...movie(id, `Titre ${id}`), runtime: 128, genres: [{ id: 28, name: 'Action' }], credits: { cast: [] }, videos: { results: [] }, similar: { results: [] }, recommendations: { results: [] }, seasons: [], number_of_seasons: 1 };
+    return { ok: true, status: 200, json: async () => base };
+  }
+  return { ok: true, status: 200, json: async () => ({ results: [movie(500, 'Découverte A'), movie(501, 'Découverte B')], total_results: 2, total_pages: 1, page: 1, genres: [] }) };
+};
+
+const { createRoot } = await import('react-dom/client');
+const { act } = await import('react');
+const { MemoryRouter } = await import('react-router-dom');
+const App = (await import('../src/App')).default;
+const { LibraryProvider } = await import('../src/context/LibraryContext');
+
+let pass = 0; let fail = 0;
+const check = (label, cond, extra = '') => {
+  if (cond) { pass += 1; console.log(`  ✓ ${label}`); }
+  else { fail += 1; console.log(`  ✗ ${label} ${extra}`); }
+};
+
+/** Capture les erreurs de rendu React (sinon elles sont avalées par la console). */
+const errors = [];
+const origError = console.error;
+console.error = (...args) => {
+  const text = args.map((a) => (a && a.message ? a.message : String(a))).join(' ');
+  if (/hook|Rendered|Cannot read|undefined is not|is not a function|Minified React error/i.test(text)) errors.push(text);
+};
+
+async function renderAt(route, { settle = 8 } = {}) {
+  errors.length = 0;
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  await act(async () => {
+    root.render(
+      React.createElement(React.StrictMode, null,
+        React.createElement(LibraryProvider, null,
+          React.createElement(MemoryRouter, { initialEntries: [route] }, React.createElement(App, null))))
+    );
+  });
+  for (let i = 0; i < settle; i += 1) {
+    // laisse les promesses de fetch se résoudre puis les effets s'exécuter
+    await act(async () => { await new Promise((r) => setTimeout(r, 25)); });
+  }
+  return { host, root };
+}
+
+console.log('\n【 Accueil « / » — le chemin qui plantait 】');
+const home = await renderAt('/');
+const html = home.host.innerHTML;
+check('la page n’est pas vide', html.length > 3000, `${html.length} octets`);
+check('aucune erreur React (hooks, rendu…)', errors.length === 0, errors.slice(0, 2).join(' | '));
+check('héro affiché avec un titre', !!home.host.querySelector('.hero .hero-title'), home.host.querySelector('.hero .hero-title')?.textContent || 'absent');
+check('rangée « Tendances » avec cartes', (home.host.querySelectorAll('.media-card').length) > 20, `${home.host.querySelectorAll('.media-card').length}`);
+check('rangée « Films populaires » présente', [...home.host.querySelectorAll('.section-title')].some((h) => h.textContent.includes('Films populaires')));
+check('rail de chaînes TV à la une (5 sélectionnées)', home.host.querySelectorAll('.channel-rail .ch-card').length === 5, `${home.host.querySelectorAll('.channel-rail .ch-card').length}`);
+check('au moins un vrai logo affiché dans le rail', !!home.host.querySelector('.ch-logo.has-img img'));
+check('masques de bord présents sur les rails', home.host.querySelectorAll('.rail-fade').length >= 2);
+check('carrousel : points + flèches du héro', !!home.host.querySelector('.hero-nav') && home.host.querySelectorAll('.hero-dot').length === 3);
+check('filtre anti-crash : aucun message d’erreur affiché', !home.host.querySelector('.crash-screen'));
+
+// navigation interne : un rail vide qui se remplit = le bug
+console.log('\n【 Rejeu exact du bug — rangée vide puis remplie 】');
+const MediaRow = (await import('../src/components/MediaRow')).default;
+errors.length = 0;
+const host2 = document.createElement('div');
+document.body.appendChild(host2);
+const root2 = createRoot(host2);
+const rowProps = { title: 'Test', type: 'movie' };
+await act(async () => { root2.render(React.createElement(LibraryProvider, null, React.createElement(MemoryRouter, null, React.createElement(MediaRow, { ...rowProps, items: [] })))); });
+const emptyOk = host2.innerHTML === ''; // le composant doit rendre null sans casser
+await act(async () => { root2.render(React.createElement(LibraryProvider, null, React.createElement(MemoryRouter, null, React.createElement(MediaRow, { ...rowProps, items: [movie(9, 'Après')] })))); });
+check('rangée vide → ne plante pas', emptyOk);
+check('rangée vide → puis remplie → 1 carte rendue', host2.querySelectorAll('.media-card').length === 1, `${host2.querySelectorAll('.media-card').length}`);
+check('aucune erreur de hooks au re-rendu', errors.length === 0, errors.slice(0, 1).join(''));
+
+console.log('\n【 TV en direct « /tv » 】');
+const tv = await renderAt('/tv');
+check('aucune erreur React', errors.length === 0, errors.slice(0, 2).join(' | '));
+check('tuiles de chaînes rendues', tv.host.querySelectorAll('.ch-card').length >= 6, `${tv.host.querySelectorAll('.ch-card').length}`);
+check('barre de filtres présente', !!tv.host.querySelector('.tv-filterbar'));
+check('recherche de chaîne présente', !!tv.host.querySelector('.tv-search'));
+check('logos réels affichés', tv.host.querySelectorAll('.ch-logo.has-img').length >= 5, `${tv.host.querySelectorAll('.ch-logo.has-img').length}`);
+check('chaîne sans logo réel → badge typographique', tv.host.querySelectorAll('.ch-badge').length === 1, `${tv.host.querySelectorAll('.ch-badge').length}`);
+check('la chaîne sans logo n’affiche pas le SVG générateur', !tv.host.querySelector('img[src*="/api/tv/logo/"]'));
+
+console.log('\n【 Lecture TV « /tv/watch/tf1-fhd-b » 】');
+const watch = await renderAt('/tv/watch/tf1-fhd-b');
+check('aucune erreur React', errors.length === 0, errors.slice(0, 2).join(' | '));
+check('en-tête de lecture rendu', !!watch.host.querySelector('.watch-title'), watch.host.querySelector('.watch-title')?.textContent || 'absent');
+check('zapping : pastilles de chaînes voisines', watch.host.querySelectorAll('.ch-chip').length >= 1, `${watch.host.querySelectorAll('.ch-chip').length}`);
+check('iframe du flux présente', !!watch.host.querySelector('iframe'));
+
+console.log('\n【 Catalogue « /films » et fiche « /title/movie/27205 » 】');
+const films = await renderAt('/films');
+check('/films : aucune erreur React', errors.length === 0, errors.slice(0, 2).join(' | '));
+check('/films : cartes rendues', films.host.querySelectorAll('.media-card').length >= 1, `${films.host.querySelectorAll('.media-card').length}`);
+const detail = await renderAt('/title/movie/27205');
+check('/title : aucune erreur React', errors.length === 0, errors.slice(0, 2).join(' | '));
+check('/title : titre affiché', detail.host.innerHTML.includes('Titre 27205'));
+
+console.log('\n【 Filet de sécurité — un composant qui plante 】');
+{
+  const ErrorBoundary = (await import('../src/components/ErrorBoundary')).default;
+  const Bomb = () => { throw new Error('boom de test'); };
+  const host3 = document.createElement('div');
+  document.body.appendChild(host3);
+  const root3 = createRoot(host3);
+  console.error = () => {};
+  await act(async () => {
+    root3.render(React.createElement(ErrorBoundary, null, React.createElement(React.StrictMode, null, React.createElement(Bomb, null))));
+  });
+  console.error = origError;
+  const screen = host3.querySelector('.crash-screen');
+  check('écran d’erreur affiché au lieu d’une page noire', !!screen);
+  check('le message technique est lisible', (screen?.textContent || '').includes('boom de test'));
+  check('un bouton de rechargement est proposé', !!host3.querySelector('.crash-actions button'));
+}
+
+console.error = origError;
+console.log(`\n${pass} réussis, ${fail} échoués`);
+process.exit(fail ? 1 : 0);

@@ -13,9 +13,10 @@ export default function MediaRow({ title, subtitle, items = [], type, viewAll, w
   const drag = useRef({ active: false, startX: 0, startScroll: 0, moved: false });
   const count = items?.length || 0;
 
-  // IMPORTANT : aucun `return` avant le dernier hook de ce composant.
-  // Un early-return au milieu des hooks fait varier leur nombre entre deux rendus
-  // (« Rendered more hooks... ») et provoque un écran noir complet en production.
+  // ⚠ TOUS les hooks avant tout retour anticipé. Ce composant est rendu avec
+  // items=[] (pendant le chargement) puis avec les items : un `return` placé plus
+  // haut fait varier le nombre de hooks entre deux rendus
+  // (« Rendered more hooks than during the previous render ») → arbre démonté → écran noir.
   const measure = useCallback(() => {
     const el = railRef.current;
     if (!el) return;
@@ -73,6 +74,9 @@ export default function MediaRow({ title, subtitle, items = [], type, viewAll, w
   }, [measure, count]);
 
   if (!count) return null;
+
+  // maintenant seulement, on peut sortir sans rien rendre
+  if (!items.length) return null;
 
   return (
     <section className="row-section">

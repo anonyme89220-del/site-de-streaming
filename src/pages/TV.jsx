@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Radio, Search, AlertTriangle, RefreshCw, Star, LayoutGrid, Rows3, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import ChannelRail from '../components/ChannelRail';
 import ChannelCard from '../components/ChannelCard';
 import { getAllChannels, channelCategories } from '../lib/fluxora';
 import { logoCoverage, hasRealLogo } from '../lib/logos';
@@ -15,46 +16,6 @@ const bucket = (cat = '') => {
   if (/musique|music|clip/.test(c)) return 'Musique';
   return 'Autres';
 };
-
-function Rail({ title, hint, channels, withArrows = true }) {
-  const ref = useRef(null);
-  const [edges, setEdges] = useState({ start: true, end: false });
-  if (!channels.length) return null;
-  const scroll = (dir) => {
-    const el = ref.current;
-    if (el) el.scrollBy({ left: dir * Math.max(el.clientWidth * 0.8, 320), behavior: 'smooth' });
-  };
-  return (
-    <section className="row-section">
-      <div className="row-head">
-        <div>
-          <span className="section-eyebrow">{hint}</span>
-          <h2 className="section-title">{title}</h2>
-        </div>
-        {withArrows && (
-          <div className="rail-arrows">
-            <button onClick={() => scroll(-1)} disabled={edges.start} aria-label="Précédent"><ChevronLeft size={18} /></button>
-            <button onClick={() => scroll(1)} disabled={edges.end} aria-label="Suivant"><ChevronRight size={18} /></button>
-          </div>
-        )}
-      </div>
-      <div className="rail-wrap">
-        <div
-          className="channel-rail"
-          ref={ref}
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            setEdges({ start: el.scrollLeft <= 4, end: el.scrollLeft >= el.scrollWidth - el.clientWidth - 4 });
-          }}
-        >
-          {channels.map((c) => <ChannelCard key={c.slug} channel={c} />)}
-        </div>
-        <span className={`rail-fade rail-fade--l ${edges.start ? 'is-hidden' : ''}`} />
-        <span className={`rail-fade rail-fade--r ${edges.end ? 'is-hidden' : ''}`} />
-      </div>
-    </section>
-  );
-}
 
 export default function TV() {
   const [channels, setChannels] = useState([]);
@@ -193,7 +154,7 @@ export default function TV() {
           ) : (
             <>
               {byBucket.map(([name, list]) => (
-                <Rail key={name} title={name} hint={`${list.length} chaînes`} channels={list.slice(0, 18)} />
+                <ChannelRail key={name} title={name} hint={`${list.length} chaînes`} channels={list.slice(0, 18)} />
               ))}
               <div className="tv-foot-cta">
                 <Radio size={16} />
