@@ -52,6 +52,15 @@ globalThis.DOMRect = window.DOMRect || class { static fromRect() { return {}; } 
 window.IntersectionObserver = NoopObserver;
 window.ResizeObserver = NoopObserver;
 
+// Le site exige un profil actif (écran « Qui regarde ? »). Sans amorce, toutes
+// les routes retomberaient sur cet écran : on simule un profil déjà choisi,
+// comme le trouverait un visiteur revenu. ORION_NO_PROFILE=1 pour tester la porte.
+const SEEDED = JSON.stringify({
+  profiles: [{ id: '00000000-0000-4000-8000-0000000000aa', name: 'Test', avatar: '43d08900-594c-11ed-b8c4-0ed5d266c077', kid: false }],
+  current: process.env.ORION_NO_PROFILE ? null : '00000000-0000-4000-8000-0000000000aa',
+});
+window.localStorage.setItem('orion.profiles.v1', SEEDED);
+
 const errors = [];
 window.addEventListener('error', (e) => errors.push(String(e.message || e.error)));
 window.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
@@ -89,13 +98,23 @@ if (ROUTE.startsWith('tv/watch')) {
   console.log('lecteur iframe      :', iframe ? (iframe.getAttribute('src') || '').slice(0, 78) : 'ABSENT');
   console.log('pastilles de zapping:', window.document.querySelectorAll('.ch-chip').length);
 }
+const gate = !!window.document.querySelector('.pf-page');
+const avatars = [...window.document.querySelectorAll('.pf-avatar img, .pfm-avatar')].map((i) => i.getAttribute('src'));
+console.log('URL après restaur.    :', window.location.pathname + (window.location.search || ''));
+const nav = [...window.document.querySelectorAll('a.nav-link')].map((a) => a.getAttribute('href'));
+console.log('liens de navigation   :', nav.slice(0, 4).join(' ') || '(aucun)');
+console.log('écran « Qui regarde ? » :', gate ? 'OUI' : 'non');
+if (gate) console.log('pastille de création    :', window.document.querySelectorAll('.pf-card-add').length);
+if (avatars.length) console.log('avatars Netflix servis  :', avatars[0], `(${avatars.length} <img>)`);
 console.log('écran d’erreur      :', crash ? 'OUI' : 'non');
 if (errors.length) console.log('erreurs JS          :', errors.slice(0, 3));
 
 // critère selon la route : le catalogue affiche des cartes, la TV des tuiles,
 // la lecture TV une iframe + un titre. « tiles > 0 » sur toutes les routes était
 // faux pour /films et /series, qui n'ont aucune tuile de chaîne.
-const ok = ROUTE.startsWith('tv/watch')
+const ok = process.env.ORION_NO_PROFILE
+  ? gate && window.document.querySelectorAll('.pf-card-add').length === 1 && !crash && errors.length === 0
+  : ROUTE.startsWith('tv/watch')
   ? len > 8000 && !!iframe && !!watchTitle && !crash && errors.length === 0
   : ROUTE === 'tv'
     ? len > 8000 && tiles > 0 && !crash && errors.length === 0

@@ -208,3 +208,17 @@ sites de projet.
 
 Données et images : [The Movie Database](https://www.themoviedb.org/) (TMDB). Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.
 Lecteur vidéo et chaînes TV en direct : [Fluxora](https://fluxora.sbs/).
+
+## Profils & avatars Netflix
+
+Le site demande un profil avant d'afficher quoi que ce soit (écran « Qui regarde ? »),
+comme Netflix. Chaque profil possède sa propre bibliothèque : favoris, chaînes suivies,
+reprise de lecture et langue VF/VO.
+
+- **1190 avatars Netflix officiels** (124 séries : Stranger Things, Wednesday, Arcane,
+  She-Ra, Cobra Kai, Dark, Bridgerton, La Casa de Papel…), récupérés depuis le catalogue
+  communautaire `AVATAR|<uuid>|locale|region|seriesId`.
+- Les visuels sont servis en local (`public/avatars/*.webp`, vignettes 160 px, 5,8 Mo au
+  total) : le CDN Netflix ne les sert que via des chemins hachés non déductibles des uuid.
+- La table (231 Ko) est chargée à la demande, jamais depuis le bundle principal.
+- Régénérer le jeu : `python3 scripts/build-netflix-avatars.py`.
