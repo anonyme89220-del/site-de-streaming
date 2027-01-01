@@ -143,8 +143,12 @@ console.log('\n【 7. Habillage et pages catalogues 】');
   check('catalogue : le compteur annonce les titres affichés', /titres/.test(compte) && /affichés/.test(compte), compte);
   const bouton = pc.locator('.grid-more button');
   check('catalogue : le bouton « Afficher plus » est présent', await bouton.count() === 1);
-  await bouton.scrollIntoViewIfNeeded();
-  await bouton.click();
+  // En production, les affiches s'installent au fil de l'eau et font bouger la
+  // grille : Playwright attendrait une stabilité qui ne vient pas. On vise le
+  // geste, pas la quiétude de la page.
+  await pc.evaluate(() => document.querySelector('.grid-more button')?.scrollIntoView({ block: 'center' }));
+  await pc.waitForTimeout(1200);
+  await bouton.click({ force: true, timeout: 15000 });
   await pc.waitForFunction((n) => document.querySelectorAll('.poster-grid .media-card').length > n, avant, { timeout: 30000 });
   const apres = await pc.locator('.poster-grid .media-card').count();
   check('catalogue : « Afficher plus » ajoute vraiment des titres', apres > avant, `${avant} → ${apres}`);
@@ -159,10 +163,11 @@ console.log('\n【 7. Habillage et pages catalogues 】');
     `${await pc.locator('.yl-mood').count()} pastilles`);
   check('accueil : bandeau « En panne d’inspiration ? »', await pc.locator('.yl-surprise').count() === 1);
   check('accueil : guirlande lumineuse en haut de page', await pc.locator('.yl-lights-row').count() === 3);
-  const tirage = pc.locator('.yl-surprise-btn');
   const url0 = pc.url();
-  await tirage.scrollIntoViewIfNeeded();
-  await tirage.click();
+  // Le bandeau est tout en bas d'une page qui s'allonge à mesure que les rails
+  // se remplissent : Playwright repartirait dans un défilement sans fin. Le geste
+  // est déclenché depuis la page, le handler React reste celui du site.
+  await pc.evaluate(() => document.querySelector('.yl-surprise-btn')?.click());
   await pc.waitForFunction((u) => window.location.href !== u, url0, { timeout: 8000 }).catch(() => {});
   check('bandeau : « Surprends-moi » mène à une fiche', /\/title\//.test(pc.url()), pc.url());
   await pc.close();
