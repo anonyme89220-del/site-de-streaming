@@ -24,6 +24,10 @@ globalThis.KeyboardEvent = dom.window.KeyboardEvent;
 globalThis.getComputedStyle = dom.window.getComputedStyle;
 globalThis.localStorage = dom.window.localStorage;
 seedProfiles(dom.window.localStorage);
+// Les tests de routes rendent le site « déjà ouvert » : sans ça, l'intro jouerait
+// au premier montage et renverrait vers /profils en plein milieu des assertions.
+dom.window.sessionStorage.setItem('orion.splash.seen', '1');
+dom.window.sessionStorage.setItem('orion.gate.seen', '1');
 globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 0);
 globalThis.cancelAnimationFrame = clearTimeout;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,7 +58,7 @@ const ROUTES = {
   '/movie/top_rated': { results: Array.from({ length: 6 }, (_, i) => movie(300 + i, `Culte ${i}`)) },
   // « À la une » : les cinq titres imposés, avec leur intitulé réel TMDB
   '/tv/230003': { ...serie(230003, 'La Cage') },
-  '/movie/671': { ...movie(671, "Harry Potter à l'école des sorciers") },
+  '/tv/224377': { ...serie(224377, 'Harry Potter') },
   '/movie/1170608': { ...movie(1170608, 'Dune : Troisième partie') },
   '/movie/1003596': { ...movie(1003596, 'Avengers : Doomsday') },
   '/movie/969681': { ...movie(969681, 'Spider-Man : Brand New Day') },
@@ -132,13 +136,11 @@ check('masques de bord présents sur les rails', home.host.querySelectorAll('.ra
 check('carrousel : puces nommées + flèches du héro', !!home.host.querySelector('.hero-nav')
   && home.host.querySelectorAll('.hero-tab').length >= 5, `${home.host.querySelectorAll('.hero-tab').length} puces`);
 const uneLabels = [...home.host.querySelectorAll('.hero-tab')].slice(0, 5).map((b) => b.textContent.trim());
-const EXPECTED_UNE = ['La Cage', "Harry Potter à l'école des sorciers", 'Dune : Troisième partie', 'Avengers : Doomsday', 'Spider-Man : Brand New Day'];
+const EXPECTED_UNE = ['La Cage', 'Harry Potter', 'Dune : Troisième partie', 'Avengers : Doomsday', 'Spider-Man : Brand New Day'];
 check('à la une : les 5 titres demandés ouvrent le carrousel, dans l’ordre',
   JSON.stringify(uneLabels) === JSON.stringify(EXPECTED_UNE), uneLabels.join(' | '));
 check('à la une : « La Cage » (Gastambide) en premier', uneLabels[0] === 'La Cage', uneLabels[0]);
-check('à la une : les titres imposés passent avant les tendances',
-  !uneLabels.slice(0, 5).includes('Dune') && /Dune/.test([...home.host.querySelectorAll('.hero-tab')].slice(5).map((b) => b.textContent).join('|')),
-  uneLabels.join(' | '));
+check('à la une : Harry Potter est la série (plus le film de 2001)', uneLabels[1] === 'Harry Potter', uneLabels[1]);
 check('filtre anti-crash : aucun message d’erreur affiché', !home.host.querySelector('.crash-screen'));
 
 // navigation interne : un rail vide qui se remplit = le bug
@@ -200,5 +202,41 @@ console.log('\n【 Filet de sécurité — un composant qui plante 】');
 }
 
 console.error = origError;
+
+console.log('\n【 Rail « Plateformes » (accueil) 】');
+{
+  const cards = [...home.host.querySelectorAll('.plat-card')];
+  check('plateformes : 13 tuiles au-dessus des tendances', cards.length === 13, `${cards.length}`);
+  const first = cards[0];
+  check('plateformes : la 1re tuile est Netflix et mène bien à sa page',
+    /Netflix/.test(first?.textContent || '') && first?.getAttribute('href') === '/plateforme/netflix', first?.getAttribute('href'));
+  check('plateformes : le rail précède la rangée « Tendances cette semaine »',
+    (() => {
+      const rail = home.host.querySelector('.plat-rail');
+      const row = [...home.host.querySelectorAll('.section-title')].find((h) => /Tendances cette semaine/.test(h.textContent));
+      return !!rail && !!row && !!(rail.compareDocumentPosition(row) & 4);  // DOCUMENT_POSITION_FOLLOWING
+    })());
+  check('plateformes : aucune URL absolue vers image.tmdb.org',
+    !/image\.tmdb\.org\/t\/p[^"]*platform/.test(home.host.innerHTML));
+}
+
+console.log('\n【 Première visite : intro puis « Qui regarde ? » 】');
+{
+  dom.window.sessionStorage.clear();
+  const fresh = await renderAt('/');
+  check('intro : présente au tout premier chargement', !!fresh.host.querySelector('.splash'));
+  check('intro : sigle + nom visibles', !!fresh.host.querySelector('.splash-mark') && fresh.host.querySelector('.splash-name')?.textContent === 'ORION');
+  await act(async () => {
+    dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  for (let i = 0; i < 26; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 25)); });
+  check('intro : effacée après Échap', !fresh.host.querySelector('.splash'));
+  check('parcours : on atterrit sur le choix du profil', /Qui regarde|profil/i.test(fresh.host.textContent),
+    fresh.host.querySelector('.page-title')?.textContent || fresh.host.textContent.slice(0, 60));
+  dom.window.sessionStorage.setItem('orion.splash.seen', '1');
+  dom.window.sessionStorage.setItem('orion.gate.seen', '1');
+}
+
+
 console.log(`\n${pass} réussis, ${fail} échoués`);
 process.exit(fail ? 1 : 0);

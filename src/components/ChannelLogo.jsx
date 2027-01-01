@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { resolveLogo } from '../lib/logos';
+import { assetUrl } from '../lib/site';
 
 /**
  * Logo de chaîne : image réelle si disponible, sinon badge typographique
@@ -23,7 +24,8 @@ export default function ChannelLogo({ channel, size = 'md', className = '' }) {
       }
     >
       {showImg ? (
-        <img src={info.src} alt="" loading="lazy" onError={() => setFailed(true)} />
+        // chemin local (/logos/…) → préfixe du site ; URL distante → telle quelle.
+        <img src={/^https?:/.test(info.src) ? info.src : assetUrl(info.src)} alt="" loading="lazy" onError={() => setFailed(true)} />
       ) : (
         <span className="ch-badge" aria-hidden="true">
           {info.initials}

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, LogOut, Plus, Settings2 } from 'lucide-react';
-import { avatarUrl, useProfiles } from '../context/ProfilesContext';
+import { useProfiles } from '../context/ProfilesContext';
+import AvatarImg from './AvatarImg';
 
 /**
  * Pastille de profil dans l'en-tête : avatar courant + menu de changement
@@ -30,7 +31,7 @@ export default function ProfileMenu() {
     };
   }, [open]);
 
-  const file = currentProfile ? avatarUrl(currentProfile.avatar) : null;
+
 
   const go = (path) => {
     setOpen(false);
@@ -47,8 +48,8 @@ export default function ProfileMenu() {
         aria-expanded={open}
         aria-label={currentProfile ? `Profil ${currentProfile.name}` : 'Choisir un profil'}
       >
-        {file ? (
-          <img className="pfm-avatar" src={file} alt="" width={30} height={30} />
+        {currentProfile ? (
+          <AvatarImg className="pfm-avatar" id={currentProfile?.avatar} name={currentProfile?.name} size={30} />
         ) : (
           <span className="pfm-avatar pfm-avatar-empty"><Plus size={16} /></span>
         )}
@@ -59,9 +60,7 @@ export default function ProfileMenu() {
         <div className="pfm-menu" role="menu">
           <p className="pfm-caption">Changer de profil</p>
           <ul className="pfm-list">
-            {profiles.map((p) => {
-              const f = avatarUrl(p.avatar);
-              return (
+            {profiles.map((p) => (
                 <li key={p.id}>
                   <button
                     type="button"
@@ -72,13 +71,12 @@ export default function ProfileMenu() {
                       setOpen(false);
                     }}
                   >
-                    {f && <img src={f} alt="" width={34} height={34} loading="lazy" />}
+                    <AvatarImg id={p.avatar} name={p.name} size={34} />
                     <span>{p.name}</span>
                     {p.kid && <em className="pfm-kid">enfant</em>}
                   </button>
                 </li>
-              );
-            })}
+            ))}
           </ul>
           <div className="pfm-sep" />
           <button type="button" role="menuitem" className="pfm-item pfm-action" onClick={() => go('/profils')}>

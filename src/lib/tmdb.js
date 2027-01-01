@@ -1,4 +1,4 @@
-import { TMDB_API_KEY, TMDB_BASE, TMDB_IMG, DEFAULT_LANG } from '../config';
+import { TMDB_API_KEY, TMDB_BASE, TMDB_IMG, DEFAULT_LANG, WATCH_REGION } from '../config';
 
 let genreCache = null;
 
@@ -67,7 +67,7 @@ export const getNowPlaying = (page = 1) =>
 export const getTopRated = (type = 'movie', page = 1) =>
   tmdb(`/${type}/top_rated`, { page });
 
-export const discover = (type, { page = 1, genre, sort = 'popularity.desc', year, vote = 0 } = {}) =>
+export const discover = (type, { page = 1, genre, sort = 'popularity.desc', year, vote = 0, provider } = {}) =>
   tmdb(`/discover/${type}`, {
     page,
     sort_by: sort,
@@ -75,7 +75,11 @@ export const discover = (type, { page = 1, genre, sort = 'popularity.desc', year
     primary_release_year: type === 'movie' ? year : undefined,
     first_air_date_year: type === 'tv' ? year : undefined,
     'vote_average.gte': vote || undefined,
-    vote_count: 40,
+    // Le filtre par plateforme : catalogue réellement dispo en France.
+    with_watch_providers: provider || undefined,
+    watch_region: provider ? WATCH_REGION : undefined,
+    // Attention : TMDB attend « with_vote_count.gte », pas « vote_count » (qui est ignoré).
+    'with_vote_count.gte': 40,
   });
 
 export const getDetails = (type, id, append = '') =>

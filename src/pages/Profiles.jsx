@@ -2,8 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Pencil, Plus, Trash2, Check, X } from 'lucide-react';
 import AvatarPicker from '../components/AvatarPicker';
-import { avatarUrl, defaultAvatar, useAvatars, useProfiles } from '../context/ProfilesContext';
-import { avatarSrc } from '../lib/site';
+import AvatarImg from '../components/AvatarImg';
+import { defaultAvatar, useAvatars, useProfiles } from '../context/ProfilesContext';
 
 const MAX_PROFILES = 8;
 const blankDraft = () => ({ id: null, name: '', avatar: defaultAvatar(Date.now()), kid: false });
@@ -69,7 +69,7 @@ export default function Profiles() {
         <div className="pf-edit-grid">
           <div className="pf-edit-avatar">
             <button type="button" className="pf-avatar-btn" onClick={() => setPicking(true)} aria-label="Choisir un avatar">
-              <img src={avatarUrl(draft.avatar)} alt="" width={160} height={160} onError={(e) => { e.currentTarget.style.opacity = '0.25'; }} />
+              <AvatarImg id={draft.avatar} name={draft.name} size={160} />
               <span className="pf-avatar-cta">Changer l'avatar</span>
             </button>
             <p className="pf-hint">Parmi {avatars.length || 1190} avatars Netflix — Stranger Things, Wednesday, Arcane, She-Ra, Cobra Kai…</p>
@@ -142,7 +142,7 @@ export default function Profiles() {
           <li key={p.id} className={`pf-item ${p.id === current ? 'is-current' : ''}`}>
             <button type="button" className="pf-card" onClick={() => (managing ? openEdit(p) : choose(p.id))}>
               <span className="pf-avatar">
-                <img src={avatarSrc(p.avatar) || avatarUrl(p.avatar)} alt="" width={144} height={144} loading="lazy" />
+                <AvatarImg id={p.avatar} name={p.name} size={144} />
               </span>
               <span className="pf-name">{p.name}</span>
               {p.kid && <span className="pf-kid-tag">Enfant</span>}

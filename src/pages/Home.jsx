@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 import Hero from '../components/Hero';
 import MediaRow from '../components/MediaRow';
+import PlatformRail from '../components/PlatformRail';
 import ChannelRail from '../components/ChannelRail';
 import { useLibrary } from '../context/LibraryContext';
 import { typeOf } from '../lib/tmdb';
@@ -97,6 +98,8 @@ export default function Home() {
         {progress.length > 0 && (
           <MediaRow title="Reprendre" subtitle="Votre session" items={progress.map((p) => ({ id: p.id, title: p.title, poster_path: p.poster_path, media_type: p.type }))} />
         )}
+
+        <PlatformRail />
 
         <MediaRow title="Tendances cette semaine" subtitle="En ce moment" items={ranked} ranked />
         <MediaRow title="Dernières sorties" subtitle="Fraîchement arrivés" items={nowPlaying} type="movie" viewAll="/films?sort=recent" />

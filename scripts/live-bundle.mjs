@@ -60,6 +60,13 @@ const SEEDED = JSON.stringify({
   current: process.env.ORION_NO_PROFILE ? null : '00000000-0000-4000-8000-0000000000aa',
 });
 window.localStorage.setItem('orion.profiles.v1', SEEDED);
+// Par défaut on sonde le site « déjà ouvert » : sinon l'intro jouerait puis
+// renverrait vers /profils pendant la mesure. ORION_FIRST_VISIT=1 teste le parcours
+// complet demandé : intro animée → choix du profil.
+if (!process.env.ORION_FIRST_VISIT) {
+  window.sessionStorage.setItem('orion.splash.seen', '1');
+  window.sessionStorage.setItem('orion.gate.seen', '1');
+}
 
 const errors = [];
 window.addEventListener('error', (e) => errors.push(String(e.message || e.error)));
@@ -112,6 +119,11 @@ console.log('écrans d’extraits     :', window.document.querySelectorAll('.cli
 console.log('écran « Qui regarde ? » :', gate ? 'OUI' : 'non');
 if (gate) console.log('pastille de création    :', window.document.querySelectorAll('.pf-card-add').length);
 if (avatars.length) console.log('avatars Netflix servis  :', avatars[0], `(${avatars.length} <img>)`);
+const plats = [...window.document.querySelectorAll('.plat-card')];
+console.log('plateformes         :', plats.length, 'tuiles ·', plats.map((c) => c.querySelector('.plat-name')?.textContent).slice(0, 4).join(', '), plats.length > 4 ? '…' : '');
+console.log('logos de marque     :', plats.map((c) => c.querySelector('.plat-img')?.getAttribute('src')).slice(0, 2).join(' · ') || '(aucun)');
+console.log('champ de recherche  :', window.document.querySelector('.search-field-input') ? 'présent sur la page' : 'absent de cette page (normal hors /recherche)');
+console.log('intro animée        :', window.document.querySelector('.splash') ? "à l'écran" : 'déjà passée');
 console.log('écran d’erreur      :', crash ? 'OUI' : 'non');
 if (errors.length) console.log('erreurs JS          :', errors.slice(0, 3));
 
@@ -126,9 +138,13 @@ const ok = process.env.ORION_NO_PROFILE
     ? len > 8000 && tiles > 0 && !crash && errors.length === 0
     : ROUTE === 'extraits'
       ? window.document.querySelectorAll('.clip-slide').length >= 5 && !crash && errors.length === 0
-      : ROUTE
-        ? len > 8000 && (cards > 0 || tiles > 0) && !crash && errors.length === 0
-      : len > 20000 && cards > 20 && tiles > 0 && !crash && errors.length === 0;
+      : ROUTE === 'recherche'
+        ? !!window.document.querySelector('.search-field-input') && !crash && errors.length === 0
+        : ROUTE.startsWith('plateforme')
+          ? cards >= 10 && window.document.querySelectorAll('.plat-card').length >= 13 && !crash && errors.length === 0
+          : ROUTE
+            ? len > 8000 && (cards > 0 || tiles > 0) && !crash && errors.length === 0
+            : len > 20000 && cards > 20 && tiles > 0 && !crash && errors.length === 0;
 // « à la une » : les cinq titres demandés doivent ouvrir le carrousel
 if (!ROUTE && nav.length && !nav.every((h) => h.startsWith('/site-de-streaming/'))) {
   console.log('⚠ liens de navigation sans préfixe /site-de-streaming/');

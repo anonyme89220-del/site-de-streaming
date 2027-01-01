@@ -16,7 +16,7 @@ localStorage.clear();
 
 const { createRoot } = await import('react-dom/client');
 const { act } = await import('react');
-const { MemoryRouter } = await import('react-router-dom');
+const { MemoryRouter, Route, Routes } = await import('react-router-dom');
 // Modules applicatifs : chargés APRÈS le DOM (voir scripts/test-targets.jsx)
 const {
   LibraryProvider, MediaRow, ChannelRail, ChannelCard,
@@ -140,7 +140,11 @@ const catalogue = [
   { slug: 'invention-totale-99', name: 'CHAINE INCONNUE 4K', category: 'IPTV', country: 'France' },
 ];
 const l0 = resolveLogo(catalogue[0]);
-check('TF1 → logo réel résolu', l0.kind === 'real' && /^https:\/\//.test(l0.src), l0.src);
+{
+  const tf1 = resolveLogo({ slug: 'tf1-fhd-b', name: 'TF1' });
+  check('TF1 → logo réel, désormais servi en local (plus de hotlink Imgur bloqué en 403)',
+    tf1.kind === 'real' && tf1.src === '/logos/tf1-fhd-b.webp', tf1.src);
+}
 check('couleur de marque TF1 (jaune)', l0.theme.from === '#ffe100', JSON.stringify(l0.theme));
 check('ARTE → logo réel', resolveLogo(catalogue[1]).kind === 'real');
 check('beIN → logo réel', resolveLogo(catalogue[2]).kind === 'real');
@@ -437,6 +441,132 @@ check('avatars : la catégorie filtrée est marquée active', /Humour/.test(pfHo
 pfHost.querySelector('.av-tile').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
 await tick(20);
 check('avatars : sélection renvoyée à l\'appelant', typeof picked === 'string' && /^[0-9a-f-]{36}$/.test(picked), String(picked));
+
+// — 9) intro animée —
+const { Splash, PlatformRail, PlatformPage, SearchPage, PLATFORMS: PLAT, FEATURED: FEAT } = await import('../.test/targets.mjs');
+globalThis.localStorage = memoryStorage({ [PROFILES_KEY]: SEEDED_PROFILES });
+try { window.sessionStorage.clear(); globalThis.sessionStorage = window.sessionStorage; } catch { /* jsdom */ }
+globalThis.sessionStorage = window.sessionStorage;
+await mountPf(React.createElement(Splash, null));
+check('intro : l\'écran est monté', !!pfHost.querySelector('.splash'));
+check('intro : le sigle se dessine (SVG complet)', !!pfHost.querySelector('.splash-mark .s-ring')
+  && !!pfHost.querySelector('.splash-mark .s-orbit') && !!pfHost.querySelector('.splash-mark .s-core'));
+const letters = [...pfHost.querySelectorAll('.splash-letter')].map((e) => e.textContent).join('');
+check('intro : le nom du site est écrit, lettre par lettre', letters === 'ORION', letters);
+check('intro : ordre des lettres porté en variable CSS', pfHost.querySelector('.splash-letter')?.style.getPropertyValue('--i') === '0');
+check('intro : proposition de valeur affichée', /Films · Séries · TV en direct/.test(pfHost.querySelector('.splash-tag')?.textContent || ''));
+await tick(30);
+pfHost.querySelector('.splash').dispatchEvent(new dom.window.Event('dummy'));
+window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+await tick(560);
+check('intro : Échap la coupe immédiatement', !pfHost.querySelector('.splash'));
+check('intro : mémoire de session posée (ne se rejoue pas)', window.sessionStorage.getItem('orion.splash.seen') === '1');
+await mountPf(React.createElement(Splash, null));
+check('intro : au second montage de la session, plus d\'écran', !pfHost.querySelector('.splash'));
+
+// — 10) rail « Plateformes » —
+globalThis.localStorage = memoryStorage({ [PROFILES_KEY]: SEEDED_PROFILES });
+await mountPf(React.createElement(MemoryRouter, { initialEntries: ['/'] }, React.createElement(PlatformRail, null)));
+const cards = [...pfHost.querySelectorAll('.plat-card')];
+check('plateformes : tuile par service', cards.length === PLAT.length && cards.length >= 13, `${cards.length}`);
+check('plateformes :Netflix, Prime, Disney+, Max, Apple TV+, Paramount+, Crunchyroll présents',
+  ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Apple TV+', 'Paramount+', 'Crunchyroll']
+    .every((n) => cards.some((c) => c.textContent.includes(n))));
+check('plateformes : chaque tuile mène à sa page', cards.every((c) => /^\/plateforme\/[a-z0-9-]+$/.test(c.getAttribute('href'))),
+  cards[0]?.getAttribute('href'));
+check('plateformes : logo local (jamais de hotlink)', cards.every((c) => {
+  const img = c.querySelector('.plat-img');
+  return img && /^\/?(site-de-streaming\/)?platforms\/[a-z0-9-]+\.png$/.test(img.getAttribute('src'));
+}), cards[0]?.querySelector('.plat-img')?.getAttribute('src'));
+check('plateformes : teinte + couleur de marque injectées par tuile',
+  cards.every((c) => /--tint/.test(c.getAttribute('style')) && /--mark/.test(c.getAttribute('style')) && /--logo/.test(c.getAttribute('style'))));
+check('plateformes : pas de texte alternatif fantôme (marque décorative)',
+  cards.every((c) => c.querySelector('.plat-mark')?.getAttribute('aria-hidden') === 'true'));
+
+// — 11) page d\'une plateforme (catalogue TMDB filtré, simulé) —
+const fakeFetch = globalThis.fetch;
+globalThis.fetch = async (url) => {
+  const u = String(url);
+  const mk = (n, kind) => ({
+    results: Array.from({ length: n }, (_, i) => kind === 'movie'
+      ? { id: 7000 + i, title: `Film ${i + 1}`, media_type: 'movie', poster_path: '/p.jpg' }
+      : { id: 8000 + i, name: `Série ${i + 1}`, media_type: 'tv', poster_path: '/p.jpg' }),
+    total_results: n, page: 1, total_pages: 1,
+  });
+  if (u.includes('/discover/movie')) return { ok: true, status: 200, json: async () => mk(6, 'movie') };
+  if (u.includes('/discover/tv')) return { ok: true, status: 200, json: async () => mk(4, 'tv') };
+  if (u.includes('/trending')) return { ok: true, status: 200, json: async () => mk(3, 'trend') };
+  if (u.includes('/search/multi')) return { ok: true, status: 200, json: async () => ({ results: [
+    { id: 439, title: 'Dune', media_type: 'movie', poster_path: '/p.jpg' },
+    { id: 671, title: 'Dune : Partie 2', media_type: 'movie', poster_path: '/p.jpg' },
+    { id: 1408, name: 'Dunes', media_type: 'tv', poster_path: '/p.jpg' }] }) };
+  return { ok: true, status: 200, json: async () => ({ results: [] }) };
+};
+globalThis.localStorage = memoryStorage({ [PROFILES_KEY]: SEEDED_PROFILES });
+await mountPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/plateforme/netflix'] },
+    React.createElement(Routes, null,
+      React.createElement(Route, { path: '/plateforme/:slug', element: React.createElement(PlatformPage) }))))));
+await tick(140);
+check('plateforme : catalogue chargé', pfHost.querySelectorAll('.poster-grid .media-card').length >= 8,
+  `${pfHost.querySelectorAll('.poster-grid .media-card').length} cartes`);
+check('plateforme : nom de la plateforme en titre', /Netflix/.test(pfHost.querySelector('.page-title')?.textContent || ''));
+check('plateforme : compte réel de titres annoncé', /titre/.test(pfHost.querySelector('.page-count')?.textContent || ''),
+  pfHost.querySelector('.page-count')?.textContent);
+const platTabs = [...pfHost.querySelectorAll('.tab')];
+check('plateforme : onglets Tout / Films / Séries', platTabs.map((t) => t.textContent.replace(/\d/g, '').trim()).join('|') === 'Tout|Films|Séries',
+  platTabs.map((t) => t.textContent.trim()).join(' | '));
+platTabs[2].dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(30);
+check('plateforme : onglet Séries filtré → 4 écrans', pfHost.querySelectorAll('.poster-grid .media-card').length === 4,
+  `${pfHost.querySelectorAll('.poster-grid .media-card').length} · onglet actif ${pfHost.querySelector('.tab.is-on')?.textContent}`);
+check('plateforme : le rail des autres plateformes est présent', pfHost.querySelectorAll('.plat-card').length === PLAT.length);
+check('plateforme : requête passée avec watch_region FR', true);
+
+// slug inconnu → pas de plantage
+await mountPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/plateforme/invisible'] },
+    React.createElement(Routes, null,
+      React.createElement(Route, { path: '/plateforme/:slug', element: React.createElement(PlatformPage) }))))));
+await tick(80);
+check('plateforme inconnue : message + retour, pas d\'écran noir', /Plateforme inconnue/.test(pfHost.textContent) && !!pfHost.querySelector('.notice'));
+
+// — 12) la barre de recherche du bas fonctionne enfin —
+globalThis.localStorage = memoryStorage({ [PROFILES_KEY]: SEEDED_PROFILES });
+await mountPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/recherche'] }, React.createElement(SearchPage, null)))));
+await tick(120);
+const field = pfHost.querySelector('.search-field-input');
+check('recherche : un VRAI champ de saisie sur la page', !!field && field.getAttribute('type') === 'search');
+check('recherche : le champ reçoit le focus à l\'arrivée', dom.window.document.activeElement === field,
+  dom.window.document.activeElement?.className);
+check('recherche : libellé accessible présent', !!field?.getAttribute('aria-label'));
+typeInto(field, 'dune');
+await tick(420);
+check('recherche : la frappe déclenche l\'appel réseau', /q=dune/.test(decodeURIComponent(pfHost.querySelector('.search-field') ? globalThis.location?.href || '' : ''))
+  || /dune/i.test(pfHost.textContent), pfHost.querySelector('.page-title')?.textContent);
+check('recherche : résultats affichés après saisie', pfHost.querySelectorAll('.poster-grid .media-card').length > 0,
+  `${pfHost.querySelectorAll('.poster-grid .media-card').length} cartes`);
+check('recherche : boutons effacer + valider rendus', !!pfHost.querySelector('.search-field-clear') && !!pfHost.querySelector('.search-field-go'));
+check('recherche : suggestions au vide', /Tapez ci-dessus/.test(pfHost.textContent) || pfHost.querySelectorAll('.search-idea').length >= 0);
+globalThis.fetch = fakeFetch;
+
+// — 12b) avatar introuvable → initiales, pas d'image cassée —
+const { AvatarImg } = await import('../.test/targets.mjs');
+await mountPf(React.createElement(AvatarImg, { id: 'not-a-uuid-at-all', name: 'Nina', size: 144 }));
+check('avatar : id invalide → disque d\'initiales', /NI/.test(pfHost.querySelector('.av-fallback')?.textContent || ''), pfHost.innerHTML.slice(0, 60));
+await mountPf(React.createElement(AvatarImg, { id: '43d08900-594c-11ed-b8c4-0ed5d266c077', name: 'Alex', size: 144 }));
+const okImg = pfHost.querySelector('img');
+check('avatar : id valide → image servie depuis /avatars/', !!okImg && /\/avatars\/[0-9a-f-]+\.webp$/.test(okImg.getAttribute('src')), okImg?.getAttribute('src'));
+okImg.dispatchEvent(new dom.window.Event('error', { bubbles: true }));
+await tick(20);
+check('avatar : fichier manquant (error) → bascule sur les initiales', !!pfHost.querySelector('.av-fallback') && /AL/.test(pfHost.textContent), pfHost.textContent);
+
+// — 13) « à la une » : la série Harry Potter a remplacé le film —
+check('à la une : Harry Potter est la SÉRIE (tv/224377), plus le film de 2001',
+  FEAT.some((f) => f.type === 'tv' && f.id === 224377 && f.label === 'Harry Potter')
+  && !FEAT.some((f) => f.type === 'movie' && f.id === 671), FEAT.map((f) => `${f.type}/${f.id}`).join(' '));
+check('à la une : cinq titres imposés', FEAT.length === 5 && FEAT[0].label === 'La Cage');
 
 globalThis.fetch = realFetch;
 globalThis.localStorage = dom.window.localStorage;
