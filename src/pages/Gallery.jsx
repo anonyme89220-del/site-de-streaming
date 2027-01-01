@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Images, Loader2, Lock } from 'lucide-react';
 import { assetUrl } from '../lib/site';
 import { formatBytes } from '../lib/gallery';
@@ -42,6 +43,7 @@ export default function Gallery() {
               : 'Aucune image publiée pour l’instant.')}
           </p>
         </div>
+        <Link className="gal-open-admin" to="/maj-galerie"><Lock size={13} /> Zone d’ajout</Link>
       </div>
 
       {items === null && !error && (

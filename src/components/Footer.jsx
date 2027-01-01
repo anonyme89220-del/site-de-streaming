@@ -14,6 +14,7 @@ export default function Footer() {
           <Link to="/tv">TV en direct</Link>
           <Link to="/sagas">Sagas</Link>
           <Link to="/ma-liste">Ma liste</Link>
+          <Link to="/galerie">Galerie</Link>
         </div>
       </div>
       <div className="footer-bottom">
