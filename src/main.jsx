@@ -10,6 +10,7 @@ import './styles.css';
 import './theme-v2.css';
 import './theme-v3.css';
 import './theme-fetes.css';
+import { installerNavigationTv } from './lib/spatialNav';
 
 /**
  * Sur GitHub Pages en site de projet, l'app vit sous /<repo>/.
@@ -51,3 +52,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </ErrorBoundary>
   </React.StrictMode>
 );
+
+// Télécommandes de TV, box et consoles : les flèches changent de carte.
+installerNavigationTv();

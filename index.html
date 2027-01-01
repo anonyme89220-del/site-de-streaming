@@ -11,7 +11,12 @@
     <link rel="preconnect" href="https://fluxora.sbs" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
+    <!-- Une seule police variable par famille (au lieu de dix fichiers statiques),
+         chargée sans bloquer le premier tracé : sur une liaison de télé ou de
+         téléphone, le texte apparaît tout de suite dans la police système. -->
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=Inter:wght@400..700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=Inter:wght@400..700&display=swap" rel="stylesheet" /></noscript>
     <title>ORION — Cinéma, séries & TV en direct</title>
   </head>
   <body>

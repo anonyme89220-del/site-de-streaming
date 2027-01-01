@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Play, Plus, Check, Star } from 'lucide-react';
 import { useLibrary } from '../context/LibraryContext';
-import { img, titleOf, typeOf, yearOf, ratingOf } from '../lib/tmdb';
+import { img, imgSrcset, titleOf, typeOf, yearOf, ratingOf } from '../lib/tmdb';
 
 export default function MediaCard({ item, type, rank = null, wide = false }) {
   const mediaType = type || typeOf(item);
@@ -17,7 +17,16 @@ export default function MediaCard({ item, type, rank = null, wide = false }) {
       <Link to={`/title/${mediaType}/${id}`} className="card-link" aria-label={titleOf(item)}>
         <div className="card-image">
           {poster ? (
-            <img src={poster} alt={titleOf(item)} loading="lazy" />
+            <img
+              src={poster}
+              srcSet={imgSrcset(item.poster_path || item.backdrop_path, wide ? ['w342', 'w780'] : ['w185', 'w342'])}
+              sizes={wide ? '(max-width: 700px) 92vw, 380px' : '(max-width: 640px) 44vw, (max-width: 1100px) 26vw, 170px'}
+              alt={titleOf(item)}
+              loading="lazy"
+              decoding="async"
+              width={wide ? 780 : 342}
+              height={wide ? 439 : 513}
+            />
           ) : (
             <div className="card-fallback">{titleOf(item)}</div>
           )}

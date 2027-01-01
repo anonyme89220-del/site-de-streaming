@@ -2,6 +2,17 @@ import { TMDB_API_KEY, TMDB_BASE, TMDB_IMG, DEFAULT_LANG, WATCH_REGION } from '.
 
 let genreCache = null;
 
+/* Cache mémoire des réponses TMDB.
+   Un aller-retour sur le site (fiche → retour à l'accueil, précédent/suivant
+   d'une rangée) retombait systématiquement sur le réseau : ~340 Ko de JSON et
+   une vingtaine d'appels à chaque visite. En mémoire (et non en localStorage),
+   on ne risque pas le quota, et une page déjà vue s'affiche instantanément —
+   ce qui se sent surtout sur une box TV ou un téléphone. */
+const cache = new Map();          // url → { t, data }
+const enVol = new Map();         // url → promesse en cours
+const DUREE_VIE = 10 * 60 * 1000; // 10 min : les catalogues bougent peu
+const MAX_ENTREES = 80;
+
 /** Requête générique vers l'API TMDB v3 (CORS ouvert, FR par défaut). */
 export async function tmdb(path, params = {}, signal) {
   const url = new URL(`${TMDB_BASE}${path}`);
@@ -12,13 +23,40 @@ export async function tmdb(path, params = {}, signal) {
       url.searchParams.set(key, String(value));
     }
   });
-  const res = await fetch(url.toString(), { signal });
-  if (!res.ok) throw new Error(`TMDB ${res.status}`);
-  return res.json();
+  const cle = url.toString();
+
+  const frais = cache.get(cle);
+  if (frais && Date.now() - frais.t < DUREE_VIE) return frais.data;
+  // Deux composants demandent la même page au même moment : une seule requête.
+  const partagee = enVol.get(cle);
+  if (partagee) return partagee;
+
+  const promesse = (async () => {
+    try {
+      const res = await fetch(cle, { signal });
+      if (!res.ok) throw new Error(`TMDB ${res.status}`);
+      const data = await res.json();
+      cache.set(cle, { t: Date.now(), data });
+      if (cache.size > MAX_ENTREES) cache.delete(cache.keys().next().value);
+      return data;
+    } finally {
+      enVol.delete(cle);
+    }
+  })();
+  enVol.set(cle, promesse);
+  return promesse;
 }
 
 export const img = (path, size = 'w500') =>
   path ? `${TMDB_IMG}/${size}${path}` : null;
+
+/**
+ * Jeu de résolutions TMDB pour une affiche. Les cartes font ~170 px de large :
+ * sans `srcset`, chacune téléchargeait sa w342, soit le double de pixels utiles
+ * sur un téléphone. Le navigateur choisit la variante qui colle à l'écran.
+ */
+export const imgSrcset = (path, tailles = ['w185', 'w342']) =>
+  path ? tailles.map((t) => `${TMDB_IMG}/${t}${path} ${t.slice(1)}w`).join(', ') : null;
 
 export const backdrop = (path, size = 'w1280') =>
   path ? `${TMDB_IMG}/${size}${path}` : null;

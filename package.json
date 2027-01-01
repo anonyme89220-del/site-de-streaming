@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "npm run build && node scripts/preview-server.mjs 4173",
     "smoke": "esbuild scripts/smoke.jsx --bundle --platform=node --format=cjs --jsx=automatic --packages=external --outfile=.test/smoke.run.cjs --log-level=error && node .test/smoke.run.cjs",
-    "check": "npm run lint && npm run build && npm run hooks && npm run smoke && npm run test:ui && npm run test:app && npm run boot && npm run test:gallery && npm run test:galerie:cache && npm run test:galerie:classement",
+    "check": "npm run lint && npm run build && npm run hooks && npm run smoke && npm run test:ui && npm run test:app && npm run boot && npm run test:gallery && npm run test:galerie:cache && npm run test:galerie:classement && npm run test:reprendre && npm run test:decor",
     "lint": "eslint src",
     "hooks": "node scripts/hooks-audit.mjs",
     "test:ui": "esbuild scripts/test-targets.jsx --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/targets.mjs --log-level=error && node scripts/interact.mjs",
@@ -19,12 +19,17 @@
     "shot": "node scripts/shot.mjs",
     "check:live": "node scripts/verify-live.mjs",
     "audit:ui": "node scripts/audit-ui.mjs",
-    "audit:ui:all": "for s in \"1568 787\" \"1366 768\" \"1920 1080\" \"1280 720\" \"2560 1440\" \"390 844\"; do set -- $s; node scripts/audit-ui.mjs \"${AUDIT_BASE:-http://127.0.0.1:4173/}\" $1 $2 || exit 1; done",
+    "audit:ui:all": "for s in \"1568 787\" \"1920 1080\" \"1024 768\" \"834 1112\" \"768 1024\" \"390 844\" \"360 640\"; do set -- $s; node scripts/audit-ui.mjs \"${AUDIT_BASE:-http://127.0.0.1:4173/}\" $1 $2 || exit 1; done",
     "test:gallery": "node scripts/test-gallery.mjs",
     "test:galerie:ui": "node scripts/gallery-ui.mjs",
     "test:galerie:cache": "node scripts/test-gallery-offline.mjs",
     "test:galerie:publier": "GH_TOKEN=$GH_TOKEN node scripts/gallery-publish.mjs",
-    "test:galerie:classement": "node scripts/admin-classement.mjs"
+    "test:galerie:classement": "node scripts/admin-classement.mjs",
+    "test:reprendre": "node scripts/reprendre.mjs",
+    "test:tv": "node scripts/tv.mjs",
+    "perf": "node scripts/perf.mjs",
+    "shots:charte": "node scripts/design-shots.mjs",
+    "test:decor": "node scripts/decor.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",

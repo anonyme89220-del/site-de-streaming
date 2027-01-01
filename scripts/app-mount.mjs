@@ -16,6 +16,12 @@ const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></
 globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.navigator = dom.window.navigator;
+// jsdom déclare un poste d'un seul cœur et aucune mémoire : sans cette
+// simulation de machine normale, le site choisirait le décor réduit (voir
+// scripts/decor.mjs, qui vérifie justement les deux niveaux).
+for (const [champ, valeur] of [['deviceMemory', 8], ['hardwareConcurrency', 8]]) {
+  try { Object.defineProperty(dom.window.navigator, champ, { get: () => valeur, configurable: true }); } catch { /* figé */ }
+}
 globalThis.HTMLElement = dom.window.HTMLElement;
 globalThis.Node = dom.window.Node;
 globalThis.Event = dom.window.Event;
@@ -229,8 +235,38 @@ console.log('\n【 Rail « Plateformes » (accueil) 】');
     !/image\.tmdb\.org\/t\/p[^"]*platform/.test(home.host.innerHTML));
 }
 
+// ---------- La une : le titre d'abord, la mention dessous ----------
+{
+  const titre = home.host.querySelector('.hero-title');
+  const mention = home.host.querySelector('.hero-eyebrow');
+  check('la une : le titre est bien rendu', !!titre && titre.textContent.trim().length > 1, titre?.textContent);
+  check('la une : « à la une · 1/n » est APRÈS le titre',
+    !!titre && !!mention
+    && !!(titre.compareDocumentPosition(mention) & 4)   // DOCUMENT_POSITION_FOLLOWING
+    && /à la une/i.test(mention.textContent), mention?.textContent.trim());
+  const onglets = [...home.host.querySelectorAll('.hero-tab')];
+  check('la une : plusieurs contenus proposés, dont Harry Potter',
+    onglets.length >= 2 && onglets.some((t) => /Harry Potter/i.test(t.textContent)),
+    onglets.map((t) => t.textContent.trim().slice(0, 18)).join(' | '));
+  const hp = onglets.find((t) => /Harry Potter/i.test(t.textContent));
+  if (hp) {
+    hp.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+    const titre2 = home.host.querySelector('.hero-title');
+    const mention2 = home.host.querySelector('.hero-eyebrow');
+    check('la une : Harry Potter prend le même gabarit (titre au-dessus)',
+      /Harry Potter/i.test(titre2?.textContent || '')
+      && !!(titre2?.compareDocumentPosition(mention2) & 4), `${titre2?.textContent} · ${mention2?.textContent.trim()}`);
+  }
+}
+
 // ---------- Habillage « soirée » : guirlande, neige, humeurs, surprise ----------
 {
+  // Le décor n'est monté qu'une fois le premier tracé terminé (requestIdleCallback,
+  // ou une macrotâche ailleurs) : on lui laisse quelques tours de boucle.
+  for (let i = 0; i < 12 && !document.querySelector('.yl-lights'); i += 1) {
+    await act(async () => { await new Promise((r) => setTimeout(r, 25)); });
+  }
   const guirlande = home.host.parentElement.querySelector('.yl-lights') || document.querySelector('.yl-lights');
   check('guirlande : trois rangées d’ampules, décorative', !!guirlande && guirlande.children.length === 3,
     guirlande ? `${guirlande.children.length} rangée(s)` : 'absente');

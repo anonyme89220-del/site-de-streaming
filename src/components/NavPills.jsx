@@ -8,6 +8,7 @@ import { NavLink } from 'react-router-dom';
  */
 const TABS = [
   { to: '/', label: 'Accueil', end: true },
+  { to: '/reprendre', label: 'Reprendre' },
   { to: '/films', label: 'Films' },
   { to: '/series', label: 'Séries' },
   { to: '/tv', label: 'TV en direct', dot: true },

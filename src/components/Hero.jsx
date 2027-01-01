@@ -70,13 +70,15 @@ export default function Hero({ slides = [], genres = [] }) {
 
       <div className="hero-content" key={slide.id}>
         <div className="hero-copy">
+          {/* Le titre d'abord : c'est lui qu'on cherche. La mention « à la une »
+              et le compteur de slide passent dessous, en signature. */}
+          <Link to={`/title/${type}/${slide.id}`} className="hero-title-link">
+            <h1 className="hero-title">{title}</h1>
+          </Link>
           <span className="hero-eyebrow">
             <span className="eyebrow-line" aria-hidden="true" />
             {type === 'tv' ? 'Série à la une' : 'Film à la une'} · {index + 1} / {count}
           </span>
-          <Link to={`/title/${type}/${slide.id}`} className="hero-title-link">
-            <h1 className="hero-title">{title}</h1>
-          </Link>
           <div className="hero-facts">
             {rating && <span className="fact rating"><Star size={13} fill="currentColor" />{rating}</span>}
             {year && <span className="fact">{year}</span>}

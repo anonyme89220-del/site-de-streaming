@@ -6,6 +6,8 @@ const BASE = process.argv[2] || 'https://anonyme89220-del.github.io/site-de-stre
 const PASS = process.argv[3] || 'galerie-orion-2027';
 
 const AMORCE = () => {
+  Object.defineProperty(navigator, 'deviceMemory', { get: () => 8, configurable: true });
+  Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8, configurable: true });
   window.localStorage.setItem('orion.profiles.v1', JSON.stringify({
     profiles: [{ id: '00000000-0000-4000-8000-0000000000aa', name: 'Alex', avatar: '43d08900-594c-11ed-b8c4-0ed5d266c077', kid: false }],
     current: '00000000-0000-4000-8000-0000000000aa',

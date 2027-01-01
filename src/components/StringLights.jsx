@@ -23,10 +23,11 @@ const COULEURS = [
   { teinte: '#5ac8fa', retard: '-2.3s' },   // bleu froid
 ];
 
-export default function StringLights() {
+export default function StringLights({ niveau = 2 }) {
+  const rangees = niveau >= 2 ? COULEURS : COULEURS.slice(0, 1);
   return (
     <div className="yl-lights" aria-hidden="true">
-      {COULEURS.map((c) => (
+      {rangees.map((c) => (
         <span
           key={c.teinte}
           className="yl-lights-row"

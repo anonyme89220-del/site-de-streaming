@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Bookmark, Play, Trash2, Clock } from 'lucide-react';
+import { Bookmark, Play, Clock } from 'lucide-react';
 import MediaCard from '../components/MediaCard';
+import ResumeCard, { cleEntree } from '../components/ResumeCard';
 import { useLibrary } from '../context/LibraryContext';
-import { img, titleOf } from '../lib/tmdb';
+import { titleOf } from '../lib/tmdb';
 
 export default function MyList() {
   const { favorites, progress, removeProgress } = useLibrary();
@@ -23,22 +24,9 @@ export default function MyList() {
           <div className="row-head">
             <h2 className="section-title"><Clock size={15} /> Reprendre la lecture</h2>
           </div>
-          <div className="continue-grid">
+          <div className="resume-grid">
             {progress.map((p) => (
-              <div key={`${p.type}-${p.id}-${p.season}-${p.episode}`} className="continue-card">
-                <Link to={`/watch/${p.type}/${p.id}${p.type === 'tv' ? `?season=${p.season}&episode=${p.episode}` : ''}`} className="continue-img">
-                  {img(p.poster_path, 'w342') ? <img src={img(p.poster_path, 'w342')} alt="" /> : <span className="card-fallback">{p.title}</span>}
-                  <span className="continue-play"><Play size={17} fill="currentColor" /></span>
-                </Link>
-                <div className="continue-body">
-                  <strong>{p.title}</strong>
-                  <span>{p.type === 'tv' ? `S${p.season} · E${p.episode}${p.episodeTitle ? ` — ${p.episodeTitle}` : ''}` : 'Film'}{p.savedAt ? '' : ''}</span>
-                  <div className="continue-actions">
-                    <Link to={`/title/${p.type}/${p.id}`} className="text-link">Fiche</Link>
-                    <button onClick={() => removeProgress(p.type, p.id)} aria-label="Retirer"><Trash2 size={14} /></button>
-                  </div>
-                </div>
-              </div>
+              <ResumeCard key={cleEntree(p)} entry={p} onRetirer={(e) => removeProgress(e.type, e.id)} />
             ))}
           </div>
         </section>

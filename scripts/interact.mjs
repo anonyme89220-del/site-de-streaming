@@ -346,14 +346,17 @@ await mountPf(React.createElement(ProfilesProvider, null, React.createElement(Li
   React.createElement(MemoryRouter, { initialEntries: ['/films'] },
     React.createElement('div', null, React.createElement(NavPills, null), React.createElement(BottomDock, null))))));
 const pills = [...pfHost.querySelectorAll('.pill')];
-check('bulles : 6 onglets rendus', pills.length === 6, `${pills.length}`);
+check('bulles : 7 onglets rendus', pills.length === 7, `${pills.length}`);
 check('bulles : libellés attendus', ['Accueil', 'Films', 'Séries', 'TV en direct', 'Sagas', 'Extraits']
   .every((l) => pills.some((b) => b.textContent.includes(l))), pills.map((b) => b.textContent.trim()).join('|'));
 check('bulles : onglet actif = route courante', pills.filter((b) => b.classList.contains('is-active')).length === 1
   && /Films/.test(pfHost.querySelector('.pill.is-active')?.textContent || ''));
 check('bulles : lien TV en direct portant la pastille live', !!pfHost.querySelector('.pill .pill-dot'));
+check('bulles : un onglet « Reprendre » mène à la file de reprise',
+  pfHost.querySelector('.pill[href="/reprendre"]') !== null);
 const dock = [...pfHost.querySelectorAll('.dock-item')];
-check('dock du bas : 3 raccourcis', dock.length === 3, dock.map((d) => d.textContent.trim()).join('|'));
+check('dock du bas : 4 raccourcis', dock.length === 4, dock.map((d) => d.textContent.trim()).join('|'));
+check('dock du bas : le raccourci « Reprendre » est le premier', /Reprendre/.test(dock[0]?.textContent || ''), dock[0]?.textContent.trim());
 check('dock du bas : Recherche / Extraits / Ma liste', ['/recherche', '/extraits', '/ma-liste']
   .every((h) => dock.some((d) => d.getAttribute('href') === h)));
 check('dock : la page active est signalée', pfHost.querySelectorAll('.dock-item.is-active').length === 0
@@ -367,7 +370,7 @@ check('dock masqué pendant la lecture', !!pfHost.querySelector('.dock.is-hidden
 // — 6b) en-tête réel : les bulles sont bien LA navigation (toutes tailles) —
 await mountPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
   React.createElement(MemoryRouter, { initialEntries: ['/tv'] }, React.createElement(Header, null)))));
-check('en-tête : bulles de navigation rendues', pfHost.querySelectorAll('.header-pills .pill').length === 6);
+check('en-tête : bulles de navigation rendues', pfHost.querySelectorAll('.header-pills .pill').length === 7);
 check('en-tête : plus de double navigation (ancienne liste retirée)', !pfHost.querySelector('.main-nav') && !pfHost.querySelector('.menu-btn'));
 check('en-tête : onglet TV actif sur /tv', /TV en direct/.test(pfHost.querySelector('.header-pills .pill.is-active')?.textContent || ''));
 check('en-tête : recherche + profil conservés', !!pfHost.querySelector('.icon-btn') && !!pfHost.querySelector('.pfm-btn'));

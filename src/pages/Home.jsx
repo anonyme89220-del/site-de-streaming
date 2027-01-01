@@ -6,6 +6,7 @@ import MediaRow from '../components/MediaRow';
 import MoodRow from '../components/MoodRow';
 import SurpriseBand from '../components/SurpriseBand';
 import GalleryStrip from '../components/GalleryStrip';
+import ResumeRow from '../components/ResumeRow';
 import PlatformRail from '../components/PlatformRail';
 import ChannelRail from '../components/ChannelRail';
 import { useLibrary } from '../context/LibraryContext';
@@ -78,6 +79,10 @@ export default function Home() {
     }).slice(0, 8);
   }, [featured, trending]);
   const ranked = useMemo(() => trending.slice(0, 10), [trending]);
+  // Vivier d'illustrations pour « Selon ton humeur » : tout est déjà téléchargé,
+  // la rangée ne déclenche donc aucun appel supplémentaire.
+  const poolsHumeur = useMemo(() => [...trending, ...nowPlaying, ...movies, ...series, ...best].filter(Boolean),
+    [trending, nowPlaying, movies, series, best]);
   const picks = useMemo(() => {
     const wanted = ['tf1-fhd-b', 'france-2-hd-b', 'm6-fhd-b', 'arte-fhd-s', 'canal-fhd-b', 'france-3-hd-b', 'w9-hd-b', 'c8-hd-b', 'bein-sports-1-fhd-b', 'rmc-sport-1-fhd-b', 'euronews', 'france-5-c'];
     const bySlug = new Map(channels.map((c) => [c.slug, c]));
@@ -98,13 +103,13 @@ export default function Home() {
       )}
 
       <div id="rows" className="rows-stack">
-        {progress.length > 0 && (
-          <MediaRow title="Reprendre" subtitle="Votre session" items={progress.map((p) => ({ id: p.id, title: p.title, poster_path: p.poster_path, media_type: p.type }))} />
-        )}
+        {/* La reprise passe en premier et mène au bon épisode, barre de
+            progression comprise : « Reprendre » doit reprendre, pas ouvrir une fiche. */}
+        <ResumeRow entries={progress} />
 
         <PlatformRail />
 
-        <MoodRow />
+        <MoodRow pool={poolsHumeur} />
 
         <GalleryStrip />
 

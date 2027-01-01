@@ -122,7 +122,8 @@
   flex-direction: column;
   justify-content: flex-end;
   gap: 4px;
-  min-height: 132px;
+  min-height: 152px;
+  padding-right: 64px;   /* la place de l'éventail, quel que soit le titre */
   padding: 16px 18px;
   border-radius: 20px;
   overflow: hidden;
@@ -296,3 +297,160 @@
 /* Liens « Tout voir » : 20 px de haut, trop juste au doigt. On garde la typographie,
    on élargit la cible. */
 .text-link { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
+
+/* ——————————————————————————————— la une ———————————————————————————————
+   Le titre passe en premier, la mention « à la une · 1/8 » devient une
+   signature sous lui. */
+.hero-copy .hero-title-link { display: block; }   // sinon le lien, en ligne, colle la mention à côté du titre
+.hero-copy .hero-title { margin-top: 0; margin-bottom: 10px; }
+.hero-copy .hero-eyebrow { margin: 0 0 16px; opacity: .92; }
+
+/* Vignettes des pastilles d'humeur : trois affiches en éventail, découpées par
+   le cadre de la carte. Purement décoratif, jamais bloquant. */
+.yl-mood-pics {
+  position: absolute;
+  right: -10px;
+  top: -12px;   /* en haut à droite, hors du chemin du titre */
+  display: flex;
+  align-items: flex-end;
+  pointer-events: none;
+  filter: saturate(.92) brightness(.9);
+  transition: transform .38s var(--ease-out), filter .38s ease;
+}
+.yl-mood-pic {
+  width: 54px;
+  height: 81px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: -6px 8px 18px -8px rgba(0, 0, 0, .85);
+  background: #0b0b12;
+}
+.yl-mood-pic-1 { transform: rotate(-9deg) translateY(6px) translateX(4px); }
+.yl-mood-pic-2 { margin-left: -18px; transform: rotate(-2deg); }
+.yl-mood-pic-3 { margin-left: -18px; transform: rotate(6deg) translateY(4px); }
+.yl-mood:hover .yl-mood-pics, .yl-mood:focus-visible .yl-mood-pics {
+  transform: translateY(-6px) scale(1.04);
+  filter: saturate(1.05) brightness(1);
+}
+@media (max-width: 640px) {
+  .yl-mood { min-height: 116px; }
+  .yl-mood-pic { width: 46px; height: 69px; }
+  .yl-mood-pic-2, .yl-mood-pic-3 { margin-left: -14px; }
+}
+
+/* ————————————————————————————— Reprendre —————————————————————————————
+   Cartes de reprise : affiche, barre d'avancement, temps vu / restant.
+   Le lien part direct sur l'épisode interrompu, pas sur la fiche. */
+.yl-resume-rail,
+.resume-grid {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.yl-resume-rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+.yl-resume-rail > li { flex: 0 0 154px; }
+.resume-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+
+.resume-card { position: relative; }
+.resume-link {
+  display: block;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .09);
+  background: linear-gradient(170deg, rgba(255, 255, 255, .05), rgba(0, 0, 0, .3));
+  transition: transform .28s var(--ease-out), border-color .28s ease, box-shadow .28s ease;
+}
+.resume-link:hover, .resume-link:focus-visible {
+  transform: translateY(-4px);
+  border-color: rgba(232, 193, 132, .5);
+  box-shadow: 0 16px 32px -16px rgba(0, 0, 0, .8), 0 0 20px -6px rgba(139, 92, 246, .45);
+}
+.resume-img { position: relative; display: block; aspect-ratio: 2/3; background: #0b0b12; }
+.resume-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.resume-play {
+  position: absolute;
+  inset: auto 10px 10px auto;
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: rgba(8, 8, 14, .72);
+  border: 1px solid rgba(255, 255, 255, .2);
+  color: #fff;
+  transition: background .25s ease, transform .25s ease;
+}
+.resume-link:hover .resume-play { background: var(--gold); color: #14100a; transform: scale(1.08); }
+.resume-bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 4px;
+  background: rgba(255, 255, 255, .16);
+}
+.resume-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--violet-clair)); }
+.resume-txt { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px 12px; }
+.resume-txt strong { font-size: 13.5px; line-height: 1.25; }
+.resume-txt em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--text-mute);
+  letter-spacing: .02em;
+}
+.resume-card.is-done .resume-bar i { background: #4fbf7a; }
+.resume-x {
+  position: absolute;
+  top: 8px; right: 8px;
+  width: 28px; height: 28px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: rgba(8, 8, 14, .72);
+  border: 1px solid rgba(255, 255, 255, .16);
+  color: rgba(255, 255, 255, .78);
+  opacity: 0;
+  transition: opacity .2s ease, color .2s ease, border-color .2s ease;
+}
+.resume-card:hover .resume-x, .resume-x:focus-visible { opacity: 1; }
+.resume-x:hover { color: #fff; border-color: var(--gold); }
+@media (hover: none) { .resume-x { opacity: 1; } }
+.resume-page .page-head { align-items: flex-start; }
+.watch-position {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-left: auto;
+  color: var(--gold);
+  font-size: 12.5px;
+}
+
+/* ———————————————————————— mode télé / console ————————————————————————
+   Activé sans pointeur fin (TV, box, manette) ou avec ?tv=1. À trois mètres,
+   il faut voir où l'on est et lire sans forcer. */
+.is-tv { font-size: clamp(17px, 1.15vw, 21px); }
+.is-tv :focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+.is-tv .media-card:focus-within {
+  transform: scale(1.06);
+  z-index: 3;
+  box-shadow: 0 0 0 3px var(--gold), 0 22px 44px -18px rgba(0, 0, 0, .9);
+}
+.is-tv .pill { min-height: 46px; font-size: 1.02em; }
+.is-tv .btn { min-height: 50px; }
+.is-tv .hero-title { font-size: clamp(2.8rem, 4.6vw, 5.4rem); }
+.is-tv .rail-title { font-size: 1.45em; }
+.is-tv .dock { transform: scale(1.06); }
+/* Sur une TV, les flous permanents sont ce qui coûte le plus cher à peindre. */
+.is-tv .barre, .is-tv .dock { backdrop-filter: none; background: rgba(7, 8, 12, .92); }
+
+/* Système qui demande moins de transparence : on ferme les voiles translucides. */
+@media (prefers-reduced-transparency: reduce) {
+  .barre, .dock, .av-modal, .notice { backdrop-filter: none; background: #0a0b11; }
+  .app-shell::before, .app-shell::after { opacity: .4; }
+}

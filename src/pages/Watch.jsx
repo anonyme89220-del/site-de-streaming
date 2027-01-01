@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Heart, CheckCheck, ListVideo, ShieldQuestion } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Heart, CheckCheck, ListVideo, ShieldQuestion, Clock4 } from 'lucide-react';
 import Player from '../components/Player';
 import MediaCard from '../components/MediaCard';
 import { useLibrary } from '../context/LibraryContext';
@@ -14,7 +14,11 @@ export default function Watch() {
   const [related, setRelated] = useState([]);
   const [avail, setAvail] = useState(null);
   const navigate = useNavigate();
-  const { lang, setLang, isFavorite, toggleFavorite, saveProgress } = useLibrary();
+  const { lang, setLang, isFavorite, toggleFavorite, noteProgress, progress } = useLibrary();
+  // La fonction du contexte change à chaque rendu : on la garde dans une
+  // référence pour que l'intervalle ci-dessous ne se remonte pas sans arrêt.
+  const noteRef = useRef(noteProgress);
+  useEffect(() => { noteRef.current = noteProgress; }, [noteProgress]);
 
   const season = Number(params.get('season') || 1);
   const episode = Number(params.get('episode') || 1);
@@ -41,11 +45,35 @@ export default function Watch() {
     return () => { alive = false; };
   }, [id, type, season, episode]);
 
+  // Mémorise la position de lecture. « Reprendre » doit ramener à l'endroit où
+  // l'on s'est arrêté, pas à la dernière fiche ouverte : on compte le temps passé
+  // devant le lecteur, onglet visible uniquement (pas de minutes inventées).
   useEffect(() => {
-    if (!data) return;
-    const t = setTimeout(() => saveProgress({ type, id: Number(id), title: titleOf(data), poster_path: data.poster_path, season, episode }), 6000);
-    return () => clearTimeout(t);
-  }, [data, type, id, season, episode]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!data) return undefined;
+    const entree = {
+      type,
+      id: Number(id),
+      title: titleOf(data),
+      poster_path: data.poster_path,
+      season,
+      episode,
+      // Durée de référence : runtime du film, ou durée type d'épisode de la série.
+      duration: type === 'tv' ? (data.episode_run_time?.[0] || 0) : (data.runtime || 0),
+    };
+    noteRef.current(entree, 0);   // la carte apparaît dès l'ouverture
+    // Point d'étanchage toutes les 20 s : assez fin pour une reprise juste,
+    // assez rare pour qu'une session d'une heure n'écrive que 180 fois.
+    const PAS = 20000;
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      noteRef.current(entree, PAS / 1000);
+    }, PAS);
+    return () => clearInterval(t);
+  }, [data, type, id, season, episode]);
+
+  const dejaVu = progress.find((x) => x.type === type && x.id === Number(id)
+    && (x.season || 0) === season && (x.episode || 0) === episode);
+  const minutesVues = dejaVu ? Math.floor((dejaVu.seconds || 0) / 60) : 0;
 
   const changeEpisode = (dir) => {
     if (type !== 'tv' || !data) return;
@@ -123,6 +151,9 @@ export default function Watch() {
       <div className="watch-hint">
         <ShieldQuestion size={14} />
         <span>Si rien ne se lance, changez de source dans le lecteur (S1 → S3, S4 manuelle) ou basculez en VO.</span>
+        {minutesVues > 0 && (
+          <span className="watch-position"><Clock4 size={13} /> {minutesVues} min vues · reprise depuis le début de cet épisode</span>
+        )}
       </div>
 
       {related.length > 0 && (

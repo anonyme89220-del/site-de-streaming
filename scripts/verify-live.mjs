@@ -16,6 +16,8 @@ import { chromium } from 'playwright';
 
 const BASE = process.argv[2] || 'https://anonyme89220-del.github.io/site-de-streaming/';
 const SEED = () => {
+  Object.defineProperty(navigator, 'deviceMemory', { get: () => 8, configurable: true });
+  Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8, configurable: true });
   localStorage.setItem('orion.profiles.v1', JSON.stringify({
     profiles: [{ id: '00000000-0000-4000-8000-0000000000aa', name: 'Alex', avatar: '43d08900-594c-11ed-b8c4-0ed5d266c077', kid: false }],
     current: '00000000-0000-4000-8000-0000000000aa',
@@ -135,6 +137,9 @@ await mp.screenshot({ path: '/tmp/live-06-mobile.png' });
 console.log('\n【 7. Habillage et pages catalogues 】');
 {
   const pc = await ctx.newPage();
+  // Sans cela, l'onglet reste en arrière-plan : Chromium y gèle requestAnimationFrame
+  // et les minuteurs, et toute attente fondée sur le rendu ne se résout jamais.
+  await pc.bringToFront();
   pc.on('pageerror', (e) => jsErrors.push(String(e.message)));
   await pc.goto(new URL('films', BASE).href, { waitUntil: 'domcontentloaded' });
   await pc.waitForSelector('.poster-grid .media-card', { timeout: 40000 });
@@ -162,7 +167,13 @@ console.log('\n【 7. Habillage et pages catalogues 】');
   check('accueil : rangée « Selon ton humeur »', await pc.locator('.yl-mood').count() === 4,
     `${await pc.locator('.yl-mood').count()} pastilles`);
   check('accueil : bandeau « En panne d’inspiration ? »', await pc.locator('.yl-surprise').count() === 1);
-  check('accueil : guirlande lumineuse en haut de page', await pc.locator('.yl-lights-row').count() === 3);
+  // Le décor est monté après le premier tracé (le catalogue passe avant) :
+  // on attend qu'il arrive, sans jamais lui faire de l'œil au-delà de 8 s.
+  const monté = await pc.waitForFunction(() => document.querySelectorAll('.yl-lights-row').length > 0,
+    null, { timeout: 12000 }).then(() => true).catch(() => false);
+  check('accueil : guirlande lumineuse montée après le premier tracé',
+    monté && (await pc.locator('.yl-lights-row').count()) === 3,
+    `monté=${monté} · ${await pc.locator('.yl-lights-row').count()} rangée(s)`);
   const url0 = pc.url();
   // Le bandeau est tout en bas d'une page qui s'allonge à mesure que les rails
   // se remplissent : Playwright repartirait dans un défilement sans fin. Le geste

@@ -106,8 +106,29 @@ export function LibraryProvider({ children }) {
         const rest = s.progress.filter((p) => key(p) !== key(entry));
         return { ...s, progress: [{ ...entry, updatedAt: Date.now() }, ...rest].slice(0, 24) };
       }),
+    /**
+     * Pointe la lecture en cours : ajoute `delta` secondes au temps déjà mémorisé
+     * pour CET épisode et remonte l'entrée en tête. C'est ce qui rend « Reprendre »
+     * honnête : la carte sait où tu t'es arrêté, pas seulement ce que tu as ouvert.
+     */
+    noteProgress: (entry, delta = 0) =>
+      patch((s) => {
+        const key = (x) => `${x.type}-${x.id}-${x.season || 0}-${x.episode || 0}`;
+        const avant = s.progress.find((x) => key(x) === key(entry));
+        const minutes = entry.duration ? Math.round(((avant?.seconds || 0) + delta) / 60 * 10) / 10 : null;
+        const fusion = {
+          ...(avant || {}),
+          ...entry,
+          seconds: Math.max(0, Math.round((avant?.seconds || 0) + delta)),
+          minutesVue: minutes === null ? (avant?.minutesVue ?? null) : minutes,
+          updatedAt: Date.now(),
+        };
+        const reste = s.progress.filter((x) => key(x) !== key(entry));
+        return { ...s, progress: [fusion, ...reste].slice(0, 24) };
+      }),
     removeProgress: (type, id) =>
       patch((s) => ({ ...s, progress: s.progress.filter((p) => !(p.type === type && p.id === id)) })),
+    clearProgress: () => patch((s) => ({ ...s, progress: [] })),
     clearLibrary: () => patch(() => initial),
   }), [slice, libraryId, patch]);
 

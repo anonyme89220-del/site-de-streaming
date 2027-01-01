@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { Search, Clapperboard, Bookmark } from 'lucide-react';
+import { Search, Clapperboard, Bookmark, History } from 'lucide-react';
 import { useLibrary } from '../context/LibraryContext';
 
 /**
@@ -8,13 +8,14 @@ import { useLibrary } from '../context/LibraryContext';
  * page sur mobile, en réservant la zone de geste (safe-area).
  */
 const ITEMS = [
+  { to: '/reprendre', label: 'Reprendre', icon: History, count: true },
   { to: '/recherche', label: 'Recherche', icon: Search },
   { to: '/extraits', label: 'Extraits', icon: Clapperboard },
   { to: '/ma-liste', label: 'Ma liste', icon: Bookmark, badge: true },
 ];
 
 export default function BottomDock() {
-  const { favorites, favChannels } = useLibrary();
+  const { favorites, favChannels, progress } = useLibrary();
   const location = useLocation();
   const count = favorites.length + favChannels.length;
 
@@ -34,6 +35,7 @@ export default function BottomDock() {
             <span className="dock-ico">
               <Icon size={21} strokeWidth={1.9} />
               {item.badge && count > 0 && <span className="dock-badge">{count > 99 ? '99+' : count}</span>}
+              {item.count && progress.length > 0 && <span className="dock-badge is-gold">{progress.length > 99 ? '99+' : progress.length}</span>}
             </span>
             <span className="dock-label">{item.label}</span>
           </NavLink>

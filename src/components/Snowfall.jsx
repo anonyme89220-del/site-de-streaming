@@ -6,7 +6,8 @@
  * aléatoires à chaque tour ferait sauter l'animation et rendrait les captures
  * d'écran non reproductibles.
  */
-const FLOCONS = 30;
+const FLOCONS = 30;      // niveau 2
+const FLOCONS_REDUIT = 10; // niveau 1 : machine modeste
 
 function graine(n) {
   let s = n * 1103515245 + 12345;
@@ -32,10 +33,13 @@ const FLOCS = Array.from({ length: FLOCONS }, () => {
   };
 });
 
-export default function Snowfall() {
+export default function Snowfall({ niveau = 2 }) {
+  // Graine fixe : découper la liste garde des positions stables, donc les
+  // captures d'écran restent comparables d'une exécution à l'autre.
+  const flocons = niveau >= 2 ? FLOCS : FLOCS.slice(0, FLOCONS_REDUIT);
   return (
     <div className="yl-snow" aria-hidden="true">
-      {FLOCS.map((f, i) => (
+      {flocons.map((f, i) => (
         <span
           key={i}
           className="yl-flake"
