@@ -134,7 +134,8 @@ orion-stream/
 │   └── github-pages-deploy.yml   # workflow Pages (à copier dans .github/workflows/)
 ├── scripts/
 │   ├── smoke.jsx           # rendu des 11 routes
-│   └── push-github.sh      # création du repo + push sécurisés
+│   ├── push-github.sh      # création du repo + push de main
+│   └── deploy-pages.sh     # publication dist/ sur gh-pages
 └── src/
     ├── main.jsx            # montage + reprise de deep-link
     ├── App.jsx             # routes
@@ -158,7 +159,21 @@ orion-stream/
 
 ## 🌐 Déploiement
 
-**GitHub Pages** — le workflow de déploiement est fourni dans
+**En ligne :** https://anonyme89220-del.github.io/site-de-streaming/ (branche `gh-pages`,
+servie par GitHub Pages, activée et build `built` vérifié).
+
+```bash
+GITHUB_TOKEN=ghp_xxx ./scripts/deploy-pages.sh site-de-streaming gh-pages
+```
+
+Le script fait `npm run build`, génère le `404.html` de repli SPA, publie `dist/` sur
+`gh-pages` (commit sauté si le build est identique) et active Pages si besoin.
+Il n'utilise que le scope **`repo`**.
+
+
+### Alternative : workflow Actions
+
+Le workflow de déploiement est fourni dans
 [`deploy/github-pages-deploy.yml`](deploy/github-pages-deploy.yml) (push sur `main` → build → Pages).
 Il n'est **pas** placé dans `.github/workflows/` car GitHub refuse qu'un Personal Access
 Token y écrive sans le scope `workflow`. Pour l'installer :
@@ -168,6 +183,12 @@ Token y écrive sans le scope `workflow`. Pour l'installer :
   `deploy/github-pages-deploy.yml` → *Commit*. Puis *Settings → Pages → Source : GitHub Actions*.
 - **Via CLI** : crée un jeton avec `https://github.com/settings/tokens/new?scopes=repo,workflow`
   et pousse le fichier à son emplacement.
+
+> Vérifié : un jeton `repo` seul est refusé sur **les deux** voies — `git push`
+> (`refusing to allow a Personal Access Token to create or update workflow
+> .github/workflows/deploy.yml without workflow scope`) **et** l'API Git
+> (`POST /git/trees` avec une entrée `.github/workflows/…` → 404 masqué).
+> C'est la protection prévue par GitHub, pas un bug du dépôt.
 
 Le workflow duplique `index.html` en `404.html` : les liens profonds (/films, /tv/…)
 fonctionnent, et `src/main.jsx` détecte automatiquement le sous-dossier `/repo/` des
