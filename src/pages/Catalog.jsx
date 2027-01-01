@@ -37,7 +37,7 @@ export default function Catalog({ type, title, tagline }) {
       .then((data) => {
         if (!alive) return;
         setItems(data.results || []);
-        setMeta({ page: data.page, total_pages: data.total_pages, total_results: data.total_results });
+        setMeta({ page: data.page || 1, total_pages: data.total_pages || 1, total_results: data.total_results || 0 });
         window.scrollTo({ top: 0, behavior: 'smooth' });
       })
       .catch(() => alive && setItems([]))

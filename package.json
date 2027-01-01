@@ -9,8 +9,9 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "smoke": "esbuild scripts/smoke.jsx --bundle --platform=node --format=cjs --jsx=automatic --packages=external --outfile=.test/smoke.run.cjs --log-level=error && node .test/smoke.run.cjs",
-    "check": "npm run build && npm run smoke && npm run test:ui",
-    "test:ui": "esbuild scripts/interact.mjs --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/interact.run.mjs --log-level=error && node .test/interact.run.mjs"
+    "check": "npm run build && npm run smoke && npm run test:ui && npm run test:app",
+    "test:ui": "esbuild scripts/interact.mjs --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/interact.run.mjs --log-level=error && node .test/interact.run.mjs",
+    "test:app": "esbuild scripts/app-mount.mjs --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/app-mount.run.mjs --log-level=error && node .test/app-mount.run.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
