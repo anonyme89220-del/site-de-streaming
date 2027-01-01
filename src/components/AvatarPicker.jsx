@@ -29,6 +29,11 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
   const searchRef = useRef(null);
   const scrollRef = useRef(null);
 
+  // Tout le sélecteur travaille sur « pool » : la banque Netflix ou vos images.
+  // Déclaré avant les mémos, qui en dépendent.
+  const pool = source === 'galerie' ? gallery : avatars;
+  const busy = source === 'netflix' ? loading : galleryLoading;
+
   const categories = useMemo(() => {
     const counts = new Map();
     for (const a of pool) counts.set(a.category, (counts.get(a.category) || 0) + 1);
@@ -69,10 +74,6 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
       .catch(() => alive && setGalleryLoading(false));
     return () => { alive = false; };
   }, []);
-
-  // Tout le sélecteur travaille sur « pool » : la banque Netflix ou vos images.
-  const pool = source === 'galerie' ? gallery : avatars;
-  const busy = source === 'netflix' ? loading : galleryLoading;
 
   useEffect(() => { searchRef.current?.focus(); }, []);
 

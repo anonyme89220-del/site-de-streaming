@@ -109,31 +109,44 @@ check('la carte de place demande le jeton avant de mentir', /Saisissez le jeton/
 
 console.log('\n【 Utiliser une image publiée comme avatar de profil 】');
 await page.goto(new URL('profils', BASE).href, { waitUntil: 'domcontentloaded' });
-await page.waitForSelector('.pf-page', { timeout: 30000 });
-await page.locator('.pf-avatar-plus').first().click();
-await page.waitForSelector('.pf-avatar-btn', { timeout: 15000 });
-await page.fill('.pf-name, .pf-form input[type=text]', 'Test');
+await page.waitForSelector('.pf-card-add', { timeout: 30000 });
+await page.locator('.pf-card-add').click();
+await page.waitForSelector('#pf-name', { timeout: 15000 });
+await page.fill('#pf-name', 'Galerie');
 await page.locator('.pf-avatar-btn').click();
 await page.waitForSelector('.av-overlay .av-src', { timeout: 15000 });
-const onglet = page.getByRole('tab', { name: /Mes images publiées/ });
-check('le sélecteur propose vos images publiées', await onglet.count() === 1);
-const nb = (await onglet.textContent()) || '';
-check('le compteur reprend le nombre d’images publiées', /\d/.test(nb), nb);
+
+const onglet = page.locator('.av-src', { hasText: 'Mes images publiées' });
+check('le sélecteur propose « Mes images publiées »', await onglet.count() === 1);
+const total = await page.evaluate(async () => (await (await fetch('/data/gallery.json', { cache: 'no-store' })).json()).count);
+const nbOnglet = Number(((await onglet.textContent()) || '').replace(/\D+/g, ''));
+check('l’onglet annonce le nombre d’images publiées', nbOnglet === total, `${nbOnglet} vs ${total}`);
+
 await onglet.click();
-await page.waitForTimeout(1200);
+await page.waitForSelector(total > 0 ? '.av-tile' : '.av-none', { timeout: 20000 });
 const tuiles = await page.locator('.av-tile').count();
-check('les images publiées s’affichent comme avatars', tuiles > 0, `${tuiles} tuile(s)`);
-if (tuiles > 0) {
+check('les images publiées s’affichent comme avatars', total === 0 || tuiles > 0,
+  total === 0 ? 'manifeste local vide : rien à proposer, normal' : `${tuiles} tuile(s)`);
+if (total > 0) {
+  check('toutes les images publiées sont proposées', tuiles >= Math.min(total, 240), `${tuiles} vs ${total}`);
+  const chargees = await page.locator('.av-tile img').evaluateAll((els) => els.filter((e) => e.complete && e.naturalWidth > 0).length);
+  check('les fichiers du dépôt s’affichent réellement en avatar', chargees > 0, `${chargees}/${tuiles}`);
+
   await page.locator('.av-tile').first().click();
   await page.locator('.av-overlay [aria-label="Fermer le sélecteur"]').click();
-  await page.waitForTimeout(400);
-  const src = await page.locator('.pf-avatar-btn img').getAttribute('src');
-  check('l’avatar choisi pointe sur le fichier publié', /images\//.test(src || ''), String(src));
+  await page.waitForTimeout(500);
+  const srcChoix = await page.locator('.pf-avatar-btn img').getAttribute('src');
+  check('l’avatar choisi pointe sur le fichier publié', /images\//.test(srcChoix || ''), String(srcChoix));
+
+  await page.getByRole('button', { name: /Terminé/ }).click();
+  await page.waitForTimeout(900);
+  await page.goto(new URL('profils', BASE).href, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.pf-grid .pf-avatar img', { timeout: 15000 });
+  const srcFinal = await page.locator('.pf-grid .pf-avatar img').evaluateAll((els) => els.map((e) => e.getAttribute('src')));
+  check('l’image survit à l’enregistrement et au rechargement', srcFinal.some((u) => /images\//.test(u || '')), JSON.stringify(srcFinal));
 }
-await page.getByRole('button', { name: /Terminé/ }).click();
-await page.waitForTimeout(900);
-const tuileProfil = await page.locator('.pf-grid img').first().getAttribute('src').catch(() => '');
-check('le profil créé garde l’image publiée après enregistrement', /images\//.test(tuileProfil || ''), String(tuileProfil));
+// Le profil de test ne doit pas rester dans le navigateur.
+await page.evaluate(() => window.localStorage.removeItem('orion.profiles.v1'));
 
 console.log('\n【 Page publique 】');
 await page.goto(new URL('galerie', BASE).href, { waitUntil: 'domcontentloaded' });
