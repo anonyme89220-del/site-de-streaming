@@ -65,6 +65,13 @@ APIs Fluxora publiques utilisées (CORS ouvert, aucune clé) :
 - `GET /api/tv/channels?page=1&per_page=100` → `{ success, data[{slug,name,category,country,logo,embed_url,active}], pagination }`
 - `GET /api/tv/logo/{slug}.svg` → logo généré si l'origine est absente
 - `GET /api/releases`, `GET /api/catalogue`, `GET /api/calendar` (exploitables pour un fil « nouveautés »)
+- `GET /api/embed-player/availability?tmdb=&type=&season=&episode=` (VF/VO vérifiés)
+
+> Vérifié le 2027-01-01 : `/api/tv/channels` annonce `total: 999`,
+> `total_pages: 10` (per_page=100) — `src/lib/fluxora.js` charge les 10 pages
+> (garde-fou : 15 pages maximum) et met le résultat en cache module. La page
+> d'accueil Fluxora mentionne « 21 355 chaînes » : ce chiffre n'est pas celui
+> renvoyé par l'API publique testée ici.
 
 ### Sécurité des clés
 
@@ -73,6 +80,37 @@ Dans cette version, les clés vivent dans le bundle client car TMDB autorise les
 Pour un déploiement à forte audience, déplacez `TMDB_API_KEY` derrière une fonction
 serverless (Netlify/Vercel/Cloudflare Worker) qui relaie les appels TMDB, et laissez
 seule la clé `FLUXORA_PK` côté client.
+
+### Celyntor Network (emplacement prêt, inactif)
+
+`https://celyntor.xyz/api/network/creator/reference` répond aujourd'hui
+`401 {"error":"Accès privé. Copiez un nouveau prompt depuis Celyntor."}` : cet endpoint
+est réservé aux créateurs et s'authentifie avec un **prompt copié depuis l'interface
+Celyntor**, pas avec une clé API. La clé `d648aed…` est une clé **TMDB**, elle n'y donne
+aucun accès.
+
+Le branchement est déjà écrit dans [`src/lib/celyntor.js`](src/lib/celyntor.js) :
+renseigne `CELNTOR.prompt` (et/ou `CELNTOR.token`) dans `src/config.js` → une rangée
+« Sélection Celyntor » apparaît sur l'accueil, sans autre modification. Tant que le
+champ est vide, aucune requête n'est émise et rien ne s'affiche.
+
+## 🐙 Mise sur GitHub
+
+```bash
+# jeton fine-grained requis : Contents = Read/Write (+ Administration si le repo n'existe pas)
+GITHUB_TOKEN=github_pat_xxxxxxxx ./scripts/push-github.sh orion-stream public
+```
+
+Le script lit le login du jeton, **crée le dépôt s'il n'existe pas**, pousse la branche
+courante, puis réécrit `origin` avec une URL propre (le jeton n'est jamais stocké dans
+`.git/config`). Alternative manuelle :
+
+```bash
+git init -b main && git add -A
+git commit -m "feat: ORION — streaming (TMDB + Fluxora)"
+git remote add origin https://github.com/<owner>/orion-stream.git
+git push -u origin main
+```
 
 ## 🗂️ Structure
 
@@ -83,7 +121,8 @@ orion-stream/
 ├── public/
 │   └── favicon.svg
 ├── scripts/
-│   └── smoke.jsx           # rendu des 11 routes
+│   ├── smoke.jsx           # rendu des 11 routes
+│   └── push-github.sh      # création du repo + push securisés
 └── src/
     ├── main.jsx            # montage + reprise de deep-link
     ├── App.jsx             # routes
@@ -91,7 +130,8 @@ orion-stream/
     ├── styles.css          # design system complet
     ├── lib/
     │   ├── tmdb.js         # client TMDB
-    │   └── fluxora.js      # embeds + catalogue TV
+    │   ├── fluxora.js      # embeds + catalogue TV
+    │   └── celyntor.js     # point d'intégration optionnel (401 → no-op)
     ├── context/
     │   └── LibraryContext.jsx  # favoris, progression, VF/VO (localStorage)
     ├── components/

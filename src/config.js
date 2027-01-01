@@ -14,6 +14,19 @@ export const FLUXORA_PK = 'KTFx4Am1dDLHnHmfmEy2RWqvioKfTd';
 export const SITE_NAME = 'ORION';
 export const DEFAULT_LANG = 'fr-FR';
 
+/**
+ * Celyntor Network — emplacement prêt à brancher, inactif par défaut.
+ * /api/network/creator/reference répond 401 « Accès privé. Copiez un nouveau prompt
+ * depuis Celyntor. » : il faut le prompt copié depuis ton espace créateur, pas la clé TMDB.
+ * Renseigne `prompt` (et/ou `token`) ci-dessous → la rangée apparaît sur l'accueil.
+ * Voir src/lib/celyntor.js.
+ */
+export const CELNTOR = {
+  endpoint: 'https://celyntor.xyz/api/network/creator/reference',
+  prompt: '', // ex. '…' — prompt copié depuis https://celyntor.xyz (espace créateur)
+  token: '', // ou un jeton porteur si ton plan Celyntor en fournit un
+};
+
 /** Collections TMDB vérifiées pour la page « Sagas » */
 export const SAGAS = [
   { id: 86311, label: 'Univers Marvel', accent: '#e8c184' },

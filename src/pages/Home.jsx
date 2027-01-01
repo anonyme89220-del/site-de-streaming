@@ -7,6 +7,7 @@ import ChannelCard from '../components/ChannelCard';
 import { useLibrary } from '../context/LibraryContext';
 import { getTrending, getNowPlaying, getPopularMovies, getPopularTV, getGenres } from '../lib/tmdb';
 import { getAllChannels } from '../lib/fluxora';
+import { getCelyntorRail } from '../lib/celyntor';
 
 export default function Home() {
   const [trending, setTrending] = useState([]);
@@ -15,6 +16,7 @@ export default function Home() {
   const [series, setSeries] = useState([]);
   const [genres, setGenres] = useState({ movie: [], tv: [] });
   const [channels, setChannels] = useState([]);
+  const [networkRail, setNetworkRail] = useState(null);
   const [error, setError] = useState(false);
   const { progress } = useLibrary();
 
@@ -22,13 +24,14 @@ export default function Home() {
     let alive = true;
     (async () => {
       try {
-        const [t, np, mv, tv, g, ch] = await Promise.all([
+        const [t, np, mv, tv, g, ch, rail] = await Promise.all([
           getTrending('week'),
           getNowPlaying(),
           getPopularMovies(),
           getPopularTV(),
           getGenres(),
           getAllChannels().catch(() => []),
+          getCelyntorRail().catch(() => null),
         ]);
         if (!alive) return;
         setTrending((t.results || []).filter((r) => r.backdrop_path && (r.media_type === 'movie' || r.media_type === 'tv')).slice(0, 7));
@@ -37,6 +40,7 @@ export default function Home() {
         setSeries(tv.results || []);
         setGenres(g);
         setChannels(ch);
+        setNetworkRail(rail);
       } catch {
         if (alive) setError(true);
       }
@@ -91,6 +95,10 @@ export default function Home() {
             </Link>
           ))}
         </section>
+
+        {networkRail && (
+          <MediaRow title={networkRail.title} subtitle="Réseau créateurs" items={networkRail.items} />
+        )}
 
         {spotlight.length > 0 && (
           <section className="row-section">
