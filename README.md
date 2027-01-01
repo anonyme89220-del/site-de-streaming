@@ -130,9 +130,11 @@ orion-stream/
 ├── vite.config.js
 ├── public/
 │   └── favicon.svg
+├── deploy/
+│   └── github-pages-deploy.yml   # workflow Pages (à copier dans .github/workflows/)
 ├── scripts/
 │   ├── smoke.jsx           # rendu des 11 routes
-│   └── push-github.sh      # création du repo + push securisés
+│   └── push-github.sh      # création du repo + push sécurisés
 └── src/
     ├── main.jsx            # montage + reprise de deep-link
     ├── App.jsx             # routes
@@ -156,8 +158,20 @@ orion-stream/
 
 ## 🌐 Déploiement
 
-**GitHub Pages** — un workflow est fourni (`.github/workflows/deploy.yml`) : push sur `main` → build → Pages.
-Active *Settings → Pages → Source : GitHub Actions*. Le workflow duplique `index.html` en `404.html` : les liens profonds (/films, /tv/…) fonctionnent, et `src/main.jsx` détecte automatiquement le sous-dossier `/repo/` des sites de projet.
+**GitHub Pages** — le workflow de déploiement est fourni dans
+[`deploy/github-pages-deploy.yml`](deploy/github-pages-deploy.yml) (push sur `main` → build → Pages).
+Il n'est **pas** placé dans `.github/workflows/` car GitHub refuse qu'un Personal Access
+Token y écrive sans le scope `workflow`. Pour l'installer :
+
+- **Via l'interface web (recommandé, aucun jeton requis)** : Dépôt → *Add file* →
+  *Create new file* → nomme-le `.github/workflows/deploy.yml` → colle le contenu de
+  `deploy/github-pages-deploy.yml` → *Commit*. Puis *Settings → Pages → Source : GitHub Actions*.
+- **Via CLI** : crée un jeton avec `https://github.com/settings/tokens/new?scopes=repo,workflow`
+  et pousse le fichier à son emplacement.
+
+Le workflow duplique `index.html` en `404.html` : les liens profonds (/films, /tv/…)
+fonctionnent, et `src/main.jsx` détecte automatiquement le sous-dossier `/repo/` des
+sites de projet.
 
 **Netlify / Vercel** — build `npm run build`, dossier public `dist`, SPA fallback `/* → /index.html` 200.
 
