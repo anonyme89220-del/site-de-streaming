@@ -1129,3 +1129,42 @@ body {
   white-space: nowrap;
 }
 .gal-open-admin:hover { color: var(--accent); border-color: rgba(232, 193, 132, .4); }
+
+/* Onglets de la zone d'ajout : fichiers locaux ou liens externes. */
+.gal-card-wide { grid-column: 1 / -1; }
+.gal-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.gal-tab-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 34px;
+  padding: 0 15px;
+  border-radius: 99px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, .04);
+  color: var(--text-dim);
+  font: inherit; font-size: 13px;
+  cursor: pointer;
+}
+.gal-tab-btn.is-on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.gal-field-col { display: grid; gap: 7px; }
+.gal-field-col > span { width: auto; }
+.gal-field textarea {
+  width: 100%;
+  min-height: 108px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, .35);
+  color: var(--text);
+  font: inherit; font-size: 13px; line-height: 1.55;
+  resize: vertical;
+}
+.gal-field textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Jauge de place dans le dépôt. */
+.gal-meter {
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .08);
+  overflow: hidden;
+}
+.gal-meter span { display: block; height: 100%; background: var(--accent); }

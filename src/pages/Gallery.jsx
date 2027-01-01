@@ -9,6 +9,9 @@ import { formatBytes } from '../lib/gallery';
  * /maj-galerie. La liste vient de data/gallery.json, servi par Pages au même
  * titre que les avatars — donc accessible à tout le monde, sans serveur.
  */
+// Une image peut vivre hors du dépôt (Drive, Dropbox…) : on garde alors son adresse telle quelle.
+const srcOf = (it) => (/^https?:\//.test(it.src || '') ? it.src : assetUrl(it.src || `images/${it.file}`));
+
 export default function Gallery() {
   const [items, setItems] = useState(null);
   const [updated, setUpdated] = useState('');
@@ -27,7 +30,7 @@ export default function Gallery() {
     return () => { alive = false; };
   }, []);
 
-  const total = items?.reduce((s, it) => s + (it.bytes || 0), 0) || 0;
+const total = items?.reduce((s, it) => s + (it.bytes || 0), 0) || 0;
 
   return (
     <div className="page gallery-page">
@@ -61,7 +64,7 @@ export default function Gallery() {
           {items.map((it) => (
             <figure key={it.file} className="gal-item">
               <img
-                src={assetUrl(it.src || `images/${it.file}`)}
+                src={srcOf(it)}
                 alt={it.name || it.file}
                 loading="lazy"
                 decoding="async"

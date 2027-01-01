@@ -72,18 +72,40 @@ console.log('\n【 Sélection et retraitement 】');
 const inputs = page.locator('.gal-pick input[type=file]');
 await inputs.first().setInputFiles([`${dir}/grande capture d’écran.png`, `${dir}/petite image.png`]);
 await page.waitForTimeout(600);
-const note1 = await page.locator('.gal-note').first().textContent();
-check('les deux images entrent en file', /2 image\(s\) en file/.test(note1 || ''), note1);
+// la note du compteur vit dans la carte large, pas dans la carte « place disponible »
+const note1 = await page.locator('.gal-card-wide .gal-note').first().textContent();
+check('les deux images entrent en file', /2 fichier\(s\) en file/.test(note1 || ''), note1);
 
 await page.getByRole('button', { name: /Retraiter/ }).click();
 await page.waitForTimeout(4000);
-const note2 = (await page.locator('.gal-note').first().textContent()) || '';
+const note2 = (await page.locator('.gal-card-wide .gal-note').first().textContent()) || '';
 check('le retraitement annonce un poids réduit', /→ .*après retraitement/.test(note2), note2);
 const log = (await page.locator('.gal-log').textContent()) || '';
 check('le journal confirme les images prêtes', /Prêt : 2 image\(s\) à envoyer/.test(log), log.slice(-90));
 const publish = page.getByRole('button', { name: /Publier sur le dépôt/ });
 check('« Publier » devient disponible (des blobs existent)', await publish.isEnabled());
 check('aucun jeton réel dans le code de la page', !/ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/.test(await page.content()));
+
+console.log('\n【 Mode liens externes et budget 】');
+await page.getByRole('tab', { name: /Depuis des liens/ }).click();
+const ta = page.locator('.gal-card-wide textarea');
+check('le mode liens affiche sa zone de saisie', (await ta.count()) === 1);
+await ta.fill('https://exemple.fr/affiches/un.png\nhttps://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrSt/view\npas un lien');
+await page.getByRole('button', { name: /Ajouter les liens/ }).click();
+await page.waitForTimeout(600);
+const log2 = (await page.locator('.gal-log').textContent()) || '';
+check('les liens sont retenus, la ligne invalide ignorée', /2 lien\(s\) ajouté\(s\), 1 ligne\(s\) ignorée\(s\)/.test(log2), log2.slice(-120));
+check('le compteur distingue fichiers et liens', /2 lien\(s\) externe\(s\)/.test((await page.locator('.gal-card-wide .gal-note').last().textContent()) || ''));
+check('le mode liens annonce un dépôt inchangé', /0 octet de plus dans le dépôt/.test(log2));
+await page.getByRole('button', { name: /Publier sur le dépôt/ }).click();
+await page.waitForTimeout(500);
+check('sans jeton, la publication refuse et l’explique', /Jeton GitHub requis/.test((await page.locator('.gal-error').textContent().catch(() => '')) || ''));
+
+console.log('\n【 Place disponible 】');
+await page.getByRole('button', { name: /Vider la file/ }).click();
+await page.waitForTimeout(400);
+check('« Vider la file » vide bien la file', (await page.locator('.gal-log div').count()) === 0);
+check('la carte de place demande le jeton avant de mentir', /Saisissez le jeton/.test((await page.locator('.gal-card').first().textContent()) || ''));
 
 console.log('\n【 Page publique 】');
 await page.goto(new URL('galerie', BASE).href, { waitUntil: 'domcontentloaded' });

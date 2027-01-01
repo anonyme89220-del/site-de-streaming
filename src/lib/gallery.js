@@ -136,7 +136,10 @@ async function gh(token, path, options = {}) {
   if (res.status === 404) throw new Error(`Introuvable (404) : ${path} — vérifiez dépôt, branche et droits du jeton.`);
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`GitHub a répondu ${res.status} sur ${path} ${text.slice(0, 160)}`);
+    const err = new Error(`GitHub a répondu ${res.status} sur ${path} ${text.slice(0, 200)}`);
+    err.status = res.status;
+    err.body = text;
+    throw err;
   }
   return res.status === 204 ? null : res.json();
 }
@@ -179,32 +182,68 @@ async function mapPool(items, limit, worker, onEach) {
  * Publie des fichiers sur une branche en un seul commit par lot :
  * blobs → arbre (base = commit courant) → commit → mise à jour de la référence.
  * entries : [{ path, base64 }]
+ *
+ * La branche peut bouger pendant l'envoi — un autre onglet, une publication
+ * parallèle, un déploiement. GitHub refuse alors la mise à jour (« Update is not a
+ * fast forward », 422). On ne jette pas le travail : les blobs sont déjà en ligne
+ * et sont gardés en mémoire, on relit la référence et on reconstruit le commit
+ * par-dessus le nouveau sommet, jusqu'à 4 tentatives.
  */
-export async function commitFiles({ token, owner, repo, branch, message, entries, onProgress }) {
+export async function commitFiles({ token, owner, repo, branch, message, entries, onProgress, onNote, attempts = 4 }) {
   if (!entries.length) return null;
-  const ref = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/ref/heads/${branch}`));
-  const parentSha = ref.object.sha;
-  const parent = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/commits/${parentSha}`));
-  const trees = await mapPool(entries, 3, async (e) => {
-    const blob = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/blobs`, {
-      method: 'POST',
-      body: JSON.stringify({ content: e.base64, encoding: 'base64' }),
-    }));
-    return { path: e.path, mode: '100644', type: 'blob', sha: blob.sha };
-  }, (done) => onProgress?.({ phase: 'envoi', done, total: entries.length }));
-  const tree = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/trees`, {
-    method: 'POST',
-    body: JSON.stringify({ base_tree: parent.tree.sha, tree: trees }),
-  }));
-  const commit = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/commits`, {
-    method: 'POST',
-    body: JSON.stringify({ message, tree: tree.sha, parents: [parentSha] }),
-  }));
-  await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/refs/heads/${branch}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ sha: commit.sha }),
-  }));
-  return commit.sha;
+  const blobShas = new Map();
+  let lastErr = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const ref = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/ref/heads/${branch}`));
+      const parentSha = ref.object.sha;
+      const parent = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/commits/${parentSha}`));
+      const trees = await mapPool(entries, 3, async (e) => {
+        let sha = blobShas.get(e.path);
+        if (!sha) {
+          const blob = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/blobs`, {
+            method: 'POST',
+            body: JSON.stringify({ content: e.base64, encoding: 'base64' }),
+          }));
+          sha = blob.sha;
+          blobShas.set(e.path, sha);
+        }
+        return { path: e.path, mode: '100644', type: 'blob', sha };
+      }, (done) => onProgress?.({ phase: 'envoi', done, total: entries.length }));
+      const tree = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/trees`, {
+        method: 'POST',
+        body: JSON.stringify({ base_tree: parent.tree.sha, tree: trees }),
+      }));
+      const commit = await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/commits`, {
+        method: 'POST',
+        body: JSON.stringify({ message, tree: tree.sha, parents: [parentSha] }),
+      }));
+      try {
+        await withRetry(() => gh(token, `/repos/${owner}/${repo}/git/refs/heads/${branch}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ sha: commit.sha }),
+        }));
+      } catch (err) {
+        // C'est cette étape-là qui craque quand la branche bouge sous nos pieds :
+        // on marque l'erreur pour la distinguer d'un vrai refus (droits, branche protégée).
+        err.refUpdate = true;
+        throw err;
+      }
+      if (attempt > 1) onNote?.(`Publié après reprise (tentative ${attempt}/${attempts}).`);
+      return commit.sha;
+    } catch (err) {
+      lastErr = err;
+      // GitHub répond soit « Update is not a fast forward » (parent périmé), soit
+      // « Reference cannot be updated » (le commit vient à peine d'être créé), soit un
+      // 5xx passager. Les trois se règlent en relisant la référence et en rebâtissant.
+      const refRejected = err.refUpdate
+        && (err.status === 422 || err.status === 409 || (err.status >= 500 && err.status < 600));
+      if (!refRejected || attempt === attempts) throw err;
+      onNote?.(`La branche a bougé pendant l’envoi — quelqu’un d’autre a publié. Reprise ${attempt}/${attempts - 1}…`);
+      await new Promise((r) => setTimeout(r, 900 * attempt));
+    }
+  }
+  throw lastErr;
 }
 
 /** Lit un fichier déjà présent sur la branche (ici : le manifeste de la galerie). */
@@ -218,6 +257,46 @@ export async function readRepoFile({ token, owner, repo, branch, path }) {
     if (String(err.message).includes('404')) return null;
     throw err;
   }
+}
+
+/** Taille annoncée par GitHub pour le dépôt (Ko → Mo), pour le budget d'envoi. */
+export async function repoSize({ token, owner, repo }) {
+  const d = await gh(token, `/repos/${owner}/${repo}`);
+  return { mb: (Number(d?.size) || 0) / 1024, limitWarn: 1024, hardLimit: 5120 };
+}
+
+/** Un lien de partage devient un lien d'image directe (Drive, Dropbox, GitHub). */
+export function normalizeImageUrl(raw) {
+  const u = String(raw || '').trim();
+  if (!/^https?:\/\//i.test(u)) return null;
+  if (u.includes('drive.google.')) {
+    // Les identifiants Drive font 20 caractères et plus : rien d'autre dans l'URL n'atteint cette taille.
+    const id = (u.match(/[-\w]{20,}/g) || []).sort((a, b) => b.length - a.length)[0];
+    if (id) return `https://drive.google.com/thumbnail?id=${id}&sz=w1600`;
+  }
+  if (u.includes('dropbox.com')) {
+    const base = u.replace(/[?&](dl=0|dl=1|raw=1)/g, '').replace(/[?&]$/, '');
+    return `${base}${base.includes('?') ? '&' : '?'}raw=1`;
+  }
+  if (u.includes('github.com') && u.includes('/blob/')) {
+    return u.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/');
+  }
+  return u;
+}
+
+/** Liste de liens (un par ligne, ou séparés par virgule/point-virgule) → entrées de galerie. */
+export function parseUrlList(text, taken = new Set()) {
+  return String(text || '')
+    .split(/[\n,;\s]+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const url = normalizeImageUrl(line);
+      if (!url) return null;
+      const leaf = decodeURIComponent(url.split('?')[0].split('/').filter(Boolean).pop() || '').replace(/\.[a-z0-9]+$/i, '');
+      return { remote: true, src: url, name: leaf || 'image externe', file: slugify(leaf || url, taken) };
+    })
+    .filter(Boolean);
 }
 
 /** SHA-256 hexadécimal, pour la vérification du mot de passe de la page. */
