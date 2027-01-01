@@ -1,0 +1,98 @@
+/* eslint-disable no-console */
+/**
+ * Test navigateur de la zone d'ajout : déverrouillage, sélection en masse,
+ * retraitement réel (redimensionnement + WebP par canvas), et absence d'écriture
+ * involontaire. Nécessite un serveur servant dist/ (npm run preview).
+ *
+ *   node scripts/gallery-ui.mjs [url de base] [mot de passe]
+ */
+import { chromium } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+import { statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+
+const BASE = process.argv[2] || 'http://127.0.0.1:4173/';
+const PASS = process.argv[3] || 'galerie-orion-2027';
+
+let pass = 0;
+let fail = 0;
+const check = (label, cond, extra = '') => {
+  if (cond) { pass += 1; console.log(`  ✓ ${label}`); }
+  else { fail += 1; console.log(`  ✗ ${label} ${extra}`); }
+};
+
+/** Deux PNG fabriqués à la volée : l'un géant (pour prouver la réduction), l'autre petit. */
+async function makePng(dir) {
+  await mkdir(dir, { recursive: true });
+  execFileSync('python3', ['-c', `
+from PIL import Image
+import os
+os.makedirs(${JSON.stringify(dir)}, exist_ok=True)
+Image.new('RGB', (1600, 1000), (40, 90, 160)).save(${JSON.stringify(dir + '/grande capture d’écran.png')})
+Image.new('RGB', (300, 200), (200, 60, 60)).save(${JSON.stringify(dir + '/petite image.png')})
+`], { stdio: 'ignore' });
+  const size = (f) => statSync(`${dir}/${f}`).size;
+  return { big: size('grande capture d’écran.png'), small: size('petite image.png') };
+}
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1568, height: 860 } });
+await ctx.addInitScript(() => {
+  localStorage.setItem('orion.profiles.v1', JSON.stringify({
+    profiles: [{ id: '00000000-0000-4000-8000-0000000000aa', name: 'Alex', avatar: '43d08900-594c-11ed-b8c4-0ed5d266c077', kid: false }],
+    current: '00000000-0000-4000-8000-0000000000aa',
+  }));
+  sessionStorage.setItem('orion.splash.seen', '1');
+  sessionStorage.setItem('orion.gate.seen', '1');
+});
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+
+const dir = '/tmp/gallery-fixtures';
+const sizes = await makePng(dir);
+
+await page.goto(new URL('maj-galerie', BASE).href, { waitUntil: 'domcontentloaded' });
+await page.waitForSelector('.gal-gate', { timeout: 30000 });
+
+console.log('【 Verrouillage 】');
+await page.fill('.gal-gate input[type=password]', 'mauvais mot de passe');
+await page.click('.gal-gate button[type=submit]');
+await page.waitForTimeout(400);
+check('un mauvais mot de passe refuse l’accès', await page.locator('.gal-error').count() > 0);
+check('la zone d’ajout reste cachée', await page.locator('.gal-card').count() === 0);
+
+await page.fill('.gal-gate input[type=password]', PASS);
+await page.click('.gal-gate button[type=submit]');
+await page.waitForSelector('.gal-card', { timeout: 10000 });
+check('le bon mot de passe ouvre la zone d’ajout', await page.locator('.gal-card').count() >= 4);
+
+console.log('\n【 Sélection et retraitement 】');
+// le premier input du bloc est celui « Ajouter des fichiers » (multiple)
+const inputs = page.locator('.gal-pick input[type=file]');
+await inputs.first().setInputFiles([`${dir}/grande capture d’écran.png`, `${dir}/petite image.png`]);
+await page.waitForTimeout(600);
+const note1 = await page.locator('.gal-note').first().textContent();
+check('les deux images entrent en file', /2 image\(s\) en file/.test(note1 || ''), note1);
+
+await page.getByRole('button', { name: /Retraiter/ }).click();
+await page.waitForTimeout(4000);
+const note2 = (await page.locator('.gal-note').first().textContent()) || '';
+check('le retraitement annonce un poids réduit', /→ .*après retraitement/.test(note2), note2);
+const log = (await page.locator('.gal-log').textContent()) || '';
+check('le journal confirme les images prêtes', /Prêt : 2 image\(s\) à envoyer/.test(log), log.slice(-90));
+const publish = page.getByRole('button', { name: /Publier sur le dépôt/ });
+check('« Publier » devient disponible (des blobs existent)', await publish.isEnabled());
+check('aucun jeton réel dans le code de la page', !/ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/.test(await page.content()));
+
+console.log('\n【 Page publique 】');
+await page.goto(new URL('galerie', BASE).href, { waitUntil: 'domcontentloaded' });
+await page.waitForSelector('.gallery-page', { timeout: 30000 });
+await page.waitForTimeout(900);
+const galTxt = (await page.locator('.page-count').textContent()) || '';
+check('la page Galerie répond sans erreur', /Aucune image|^0 image|image/.test(galTxt), galTxt);
+check('aucune erreur JS sur les deux pages', errors.length === 0, errors.slice(0, 2).join(' | '));
+
+await browser.close();
+console.log(`\n${pass} réussis, ${fail} échoués (PNG de test : ${sizes.big} + ${sizes.small} octets)`);
+process.exit(fail ? 1 : 0);

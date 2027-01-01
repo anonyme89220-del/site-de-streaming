@@ -2,7 +2,7 @@
 /** Lance scripts/boot.mjs (bundle) sur chaque route et agrège le résultat. */
 import { spawnSync } from 'node:child_process';
 
-const ROUTES = ['/', '/profils', '/extraits', '/plateforme/netflix', '/films', '/series', '/tv', '/sagas', '/recherche', '/ma-liste', '/ma-liste/films', '/tv/watch/tf1', '/title/movie/646903', '/title/tv/1396'];
+const ROUTES = ['/', '/profils', '/extraits', '/plateforme/netflix', '/films', '/series', '/tv', '/sagas', '/galerie', '/maj-galerie', '/recherche', '/ma-liste', '/ma-liste/films', '/tv/watch/tf1', '/title/movie/646903', '/title/tv/1396'];
 let failed = 0;
 for (const r of ROUTES) {
   const res = spawnSync(process.execPath, ['scripts/boot.mjs', r], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

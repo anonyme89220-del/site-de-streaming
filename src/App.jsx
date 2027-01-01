@@ -15,6 +15,8 @@ import NotFound from './pages/NotFound';
 import Profiles from './pages/Profiles';
 import Clips from './pages/Clips';
 import Platform from './pages/Platform';
+import Gallery from './pages/Gallery';
+import GalleryAdmin from './pages/GalleryAdmin';
 import Splash from './components/Splash';
 
 const GATE_KEY = 'orion.gate.seen';
@@ -57,6 +59,8 @@ export default function App() {
           <Route path="/profils" element={<Profiles />} />
           <Route path="/extraits" element={<Clips />} />
           <Route path="/plateforme/:slug" element={<Platform />} />
+          <Route path="/galerie" element={<Gallery />} />
+          <Route path="/maj-galerie" element={<GalleryAdmin />} />
           <Route path="/title/:type/:id" element={<Detail />} />
           <Route path="/watch/:type/:id" element={<Watch />} />
           <Route path="*" element={<NotFound />} />

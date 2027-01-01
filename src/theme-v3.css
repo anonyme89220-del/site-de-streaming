@@ -999,3 +999,120 @@ body {
    large → le bouton sortait de l'écran). On laisse l'étiquette se serrer. */
 .saga-hero-actions .btn { max-width: 100%; min-width: 0; }
 .saga-hero-actions .btn .btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* ------------------------------------------------------------------
+   16. Galerie : page publique + zone d'ajout en masse
+   ------------------------------------------------------------------ */
+.gal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+  gap: 14px;
+}
+.gal-item {
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  background: rgba(255, 255, 255, .02);
+}
+.gal-item img { display: block; width: 100%; height: 158px; object-fit: cover; }
+.gal-item figcaption {
+  padding: 9px 11px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gal-empty {
+  display: flex; align-items: center; gap: 10px;
+  padding: 26px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-m);
+  color: var(--text-mute);
+  font-size: 14px;
+}
+
+.gallery-admin { padding-bottom: 96px; }
+.gal-gate { max-width: 520px; display: grid; gap: 16px; justify-items: start; }
+.gal-gate .page-title { margin: 0; }
+
+.gal-grid2 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); }
+.gal-card {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: rgba(255, 255, 255, .02);
+}
+.gal-card h2 { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin: 0; }
+.gal-field { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 13px; color: var(--text-dim); }
+.gal-field > span { flex: none; width: 132px; font-size: 12.5px; }
+.gal-field input[type="text"], .gal-field input[type="password"], .gal-field input[type="number"],
+.gal-gate input[type="password"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, .35);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+.gal-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gal-field input[type="range"] { flex: 1; min-height: 30px; accent-color: var(--accent); }
+
+.gal-pick, .gal-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.gal-note { font-size: 12.5px; color: var(--text-mute); line-height: 1.6; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.gal-note em { font-style: normal; color: var(--text-dim); }
+.gal-error { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; color: #e79a9a; overflow-wrap: anywhere; }
+.gal-warn {
+  display: flex; align-items: flex-start; gap: 11px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border: 1px solid rgba(232, 193, 132, .3);
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.gal-warn p { margin: 0; }
+.gal-warn svg { flex: none; margin-top: 2px; color: var(--accent); }
+.gal-link {
+  background: none; border: 0; padding: 0;
+  color: var(--accent); font: inherit; font-size: 12.5px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.gal-progress {
+  position: relative;
+  height: 30px;
+  border-radius: 99px;
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+  background: rgba(0, 0, 0, .3);
+}
+.gal-progress-fill { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); transition: width .3s var(--ease); }
+.gal-progress span {
+  position: relative;
+  display: flex; align-items: center; height: 100%;
+  padding-inline: 13px;
+  font-size: 12px; color: var(--text);
+}
+.gal-log {
+  max-height: 260px;
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-mute);
+  overflow-wrap: anywhere;
+}

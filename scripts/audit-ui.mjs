@@ -12,7 +12,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:4173/';
 const W = Number(process.argv[3] || 1568);
 const H = Number(process.argv[4] || 787);
 
-const ROUTES = ['', 'films', 'series', 'tv', 'extraits', 'recherche?q=dune', 'ma-liste', 'sagas', 'profils', 'plateforme/netflix', 'title/tv/230003'];
+const ROUTES = ['', 'films', 'series', 'tv', 'extraits', 'recherche?q=dune', 'ma-liste', 'sagas', 'galerie', 'maj-galerie', 'profils', 'plateforme/netflix', 'title/tv/230003'];
 const MIN_TAP = 28;
 
 const browser = await chromium.launch();

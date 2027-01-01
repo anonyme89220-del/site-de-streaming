@@ -72,7 +72,15 @@ globalThis.fetch = async (url) => {
   }
   if (u.includes('/api/tv/')) return { ok: true, status: 200, json: async () => ({ success: true, data: [] }) };
   if (u.includes('fluxora.sbs')) return { ok: true, status: 200, json: async () => ({ success: true, data: [], pagination: { total_pages: 1 } }) };
-  const path = new URL(u).pathname.replace(/^\/3/, '');
+  // Le manifeste de la galerie est lu en chemin relatif (« /data/gallery.json ») :
+  // on le sert avant toute logique TMDB, sinon new URL() rechigne sur un chemin nu.
+  if (u.includes('data/gallery.json')) {
+    return { ok: true, status: 200, json: async () => ({ version: 1, updated: '2027-01-01T10:00:00.000Z', count: 2, items: [
+      { file: 'alpha.webp', src: 'images/alpha.webp', name: 'Alpha', width: 720, height: 480, bytes: 41200, added: '2027-01-01T10:00:00.000Z' },
+      { file: 'beta.webp', src: 'images/beta.webp', name: 'Bêta', width: 720, height: 540, bytes: 38900, added: '2027-01-01T09:00:00.000Z' },
+    ] }) };
+  }
+  const path = (/^https?:/.test(u) ? new URL(u).pathname : u).replace(/^\/3/, '');
   const hit = ROUTES[path];
   if (hit) return { ok: true, status: 200, json: async () => hit };
   if (path.startsWith('/movie/') || path.startsWith('/tv/') || path.startsWith('/person/')) {
@@ -236,6 +244,22 @@ console.log('\n【 Première visite : intro puis « Qui regarde ? » 】');
   dom.window.sessionStorage.setItem('orion.splash.seen', '1');
   dom.window.sessionStorage.setItem('orion.gate.seen', '1');
 }
+
+
+/* ---------- Galerie : page publique + zone d'ajout ---------- */
+console.log('\n【 Galerie 】');
+const gal = await renderAt('/galerie');
+check('galerie : la page publique se monte', !!gal.host.querySelector('.gallery-page'));
+check('galerie : les images du manifeste sont rendues', gal.host.querySelectorAll('.gal-item img').length === 2,
+  `(${gal.host.querySelectorAll('.gal-item img').length} img)`);
+check('galerie : le compteur annonce le bon total', /2 images/.test(gal.host.textContent));
+check('galerie : aucune erreur React', errors.length === 0, errors.slice(0, 2).join(' | '));
+
+const admin = await renderAt('/maj-galerie');
+check('ajout : l’écran de verrouillage est présenté', !!admin.host.querySelector('.gal-gate'));
+check('ajout : aucun jeton pré-rempli dans le code', !admin.host.innerHTML.includes('ghp_') && !admin.host.innerHTML.includes('github_pat_'));
+check('ajout : le mot de passe est de type password', !!admin.host.querySelector('input[type="password"]'));
+check('ajout : aucune erreur React', errors.length === 0, errors.slice(0, 2).join(' | '));
 
 
 console.log(`\n${pass} réussis, ${fail} échoués`);

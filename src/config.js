@@ -97,3 +97,26 @@ export const SAGAS = [
   { id: 1022790, label: 'Vice-Versa', accent: '#e5a4b8' },
   { id: 422837, label: 'Blade Runner', accent: '#d98a6c' },
 ].filter((saga, i, arr) => arr.findIndex((s) => s.id === saga.id) === i);
+
+/**
+ * Galerie privée (page /maj-galerie, volontairement non listée dans le menu).
+ *
+ * Le site est statique : il n'a pas de serveur. L'ajout d'images se fait donc
+ * depuis le navigateur, par l'API de GitHub, avec un jeton saisi à la main.
+ *   branch   : la branche SERVIE par Pages — les images sont publiées sans rebuild.
+ *   manifest : le fichier que lit la page publique /galerie.
+ *   passHash : SHA-256 du mot de passe de la page. COSMÉTIQUE : le code est
+ *              public, la vraie barrière est le jeton (scope « Contents »,
+ *              un seul dépôt, jamais enregistré, révoquable).
+ */
+export const GALLERY = {
+  owner: 'anonyme89220-del',
+  repo: 'site-de-streaming',
+  branch: 'gh-pages',
+  folder: 'images',
+  manifest: 'data/gallery.json',
+  maxSide: 720,
+  quality: 0.82,
+  batchSize: 40,
+  passHash: '43cb0d474a231aed62882e43d8e3b9fe6f7b081630c9ec26aebeac17be239f38',
+};
