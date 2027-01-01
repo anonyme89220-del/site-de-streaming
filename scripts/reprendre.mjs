@@ -60,7 +60,9 @@ await p.goto(new URL('reprendre', BASE).href, { waitUntil: 'domcontentloaded' })
 await p.waitForSelector('.resume-card', { timeout: 20000 });
 check('la carte de reprise est là', await p.locator('.resume-card').count() === 1);
 const href = await p.locator('.resume-link').first().getAttribute('href');
-check('elle renvoie sur la lecture, pas sur la fiche', href === `/watch/movie/${FILM}`, href);
+// Le site peut être servi sous un sous-chemin (GitHub Pages) : on compare la fin.
+check('elle renvoie sur la lecture, pas sur la fiche',
+  (href || '').endsWith(`/watch/movie/${FILM}`), href);
 const largeur = await p.locator('.resume-bar i').first().evaluate((e) => e.style.width).catch(() => '');
 check('la barre d’avancement reflète le temps vu', /%$/.test(largeur) && Number(largeur.replace('%', '')) > 0 && Number(largeur.replace('%', '')) < 100, largeur);
 const texteCarte = (await p.locator('.resume-card').first().innerText()).replace(/\s+/g, ' ');

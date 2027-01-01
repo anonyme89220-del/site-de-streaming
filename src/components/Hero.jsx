@@ -3,6 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Play, Info, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { img, backdrop, titleOf, yearOf, ratingOf, runtimeOf, genreNames } from '../lib/tmdb';
 
+/* L'image de fond est le plus grand élément de la page : c'est elle qui décide
+   du temps d'affichage sur une liaison lente. Trois résolutions, et le
+   navigateur prend celle de l'écran — un téléphone ne télécharge plus 1920 px. */
+const FONDS = ['w780', 'w1280', 'w1920'];
+
 const DURATION = 8500;
 
 export default function Hero({ slides = [], genres = [] }) {
@@ -63,7 +68,19 @@ export default function Hero({ slides = [], genres = [] }) {
       onTouchEnd={() => { touch.current = null; setPaused(false); }}
     >
       <div className="hero-media" key={`media-${slide.id}`}>
-        {bg && <img className="hero-bg" src={bg} alt="" aria-hidden="true" />}
+        {bg && (
+          <img
+            className="hero-bg"
+            src={bg}
+            srcSet={FONDS.map((t) => `${backdrop(slide.backdrop_path, t)} ${t.slice(1)}w`).join(', ')}
+            sizes="100vw"
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            width="1920"
+            height="1080"
+          />
+        )}
         <div className="hero-scrim" />
         <div className="hero-vignette" />
       </div>
