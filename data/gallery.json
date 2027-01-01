@@ -1,6 +1,16 @@
 {
-  "version": 1,
-  "updated": "",
-  "count": 0,
-  "items": []
+ "version": 1,
+ "updated": "2027-01-01T19:22:52.920Z",
+ "count": 1,
+ "items": [
+  {
+   "file": "_verif-galerie.webp",
+   "src": "images/_verif-galerie.webp",
+   "name": "Vérification",
+   "width": 640,
+   "height": 360,
+   "bytes": 4716,
+   "added": "2027-01-01T19:22:52.920Z"
+  }
+ ]
 }
