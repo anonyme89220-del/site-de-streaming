@@ -168,6 +168,7 @@ export default function GalleryAdmin() {
         onNote: say,
       });
       say(`✓ manifeste publié : ${next.count} image(s). Visible par tous sur /galerie.`);
+      say('Patience : GitHub Pages sert l’ancienne liste jusqu’à 10 minutes après la publication. Si la galerie semble inchangée, rouvrez-la avec « ?v=1 » à la fin de l’adresse.');
       if (remotes.length) say(`Dont ${remotes.length} image(s) hébergée(s) ailleurs : rien de plus dans le dépôt.`);
     } catch (err) {
       setError(err.message);
