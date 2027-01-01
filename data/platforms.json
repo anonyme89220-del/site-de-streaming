@@ -1,0 +1,119 @@
+[
+ {
+  "slug": "netflix",
+  "name": "Netflix",
+  "provider": 8,
+  "tint": "#e50914",
+  "mode": "mask",
+  "logo": "/platforms/netflix.png",
+  "raw": null
+ },
+ {
+  "slug": "prime-video",
+  "name": "Prime Video",
+  "provider": 119,
+  "tint": "#00a8e1",
+  "mode": "mask",
+  "logo": "/platforms/prime-video.png",
+  "raw": null
+ },
+ {
+  "slug": "disneyplus",
+  "name": "Disney+",
+  "provider": 337,
+  "tint": "#1c3f94",
+  "mode": "image",
+  "logo": "/platforms/disneyplus.png",
+  "raw": "/platforms/disneyplus-raw.png"
+ },
+ {
+  "slug": "max",
+  "name": "Max",
+  "provider": 1899,
+  "tint": "#a970ff",
+  "mode": "mask",
+  "logo": "/platforms/max.png",
+  "raw": null
+ },
+ {
+  "slug": "apple-tv",
+  "name": "Apple TV+",
+  "provider": 350,
+  "tint": "#9aa0aa",
+  "mode": "mask",
+  "logo": "/platforms/apple-tv.png",
+  "raw": null
+ },
+ {
+  "slug": "paramount",
+  "name": "Paramount+",
+  "provider": 531,
+  "tint": "#0064ff",
+  "mode": "mask",
+  "logo": "/platforms/paramount.png",
+  "raw": null
+ },
+ {
+  "slug": "crunchyroll",
+  "name": "Crunchyroll",
+  "provider": 283,
+  "tint": "#f47521",
+  "mode": "mask",
+  "logo": "/platforms/crunchyroll.png",
+  "raw": null
+ },
+ {
+  "slug": "canalplus",
+  "name": "Canal+",
+  "provider": 381,
+  "tint": "#1f4fa8",
+  "mode": "mask",
+  "logo": "/platforms/canalplus.png",
+  "raw": null
+ },
+ {
+  "slug": "mubi",
+  "name": "MUBI",
+  "provider": 11,
+  "tint": "#6f7bd8",
+  "mode": "mask",
+  "logo": "/platforms/mubi.png",
+  "raw": null
+ },
+ {
+  "slug": "arte",
+  "name": "Arte",
+  "provider": 234,
+  "tint": "#e4002b",
+  "mode": "mask",
+  "logo": "/platforms/arte.png",
+  "raw": null
+ },
+ {
+  "slug": "adn",
+  "name": "ADN",
+  "provider": 415,
+  "tint": "#f4b63f",
+  "mode": "mask",
+  "logo": "/platforms/adn.png",
+  "raw": null
+ },
+ {
+  "slug": "m6plus",
+  "name": "M6+",
+  "provider": 147,
+  "tint": "#f472b6",
+  "mode": "mask",
+  "logo": "/platforms/m6plus.png",
+  "raw": null
+ },
+ {
+  "slug": "pluto-tv",
+  "name": "Pluto TV",
+  "provider": 300,
+  "tint": "#2f7fd6",
+  "mode": "mask",
+  "logo": "/platforms/pluto-tv.png",
+  "raw": null
+ }
+]
