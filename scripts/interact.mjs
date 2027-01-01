@@ -28,6 +28,7 @@ const { act } = await import('react');
 const { MemoryRouter } = await import('react-router-dom');
 const { LibraryProvider } = await import('../src/context/LibraryContext');
 const MediaRow = (await import('../src/components/MediaRow')).default;
+const ChannelRail = (await import('../src/components/ChannelRail')).default;
 const ChannelCard = (await import('../src/components/ChannelCard')).default;
 const { resolveLogo, channelInitials, channelTheme, logoCoverage } = await import('../src/lib/logos');
 
@@ -100,6 +101,45 @@ check('état de fin de course mis à jour après scroll', typeof arrows[1].disab
 const beforeKey = scroll.get();
 act(() => { rail.dispatchEvent(Object.assign(new dom.window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowRight' }))); });
 check('touche ArrowRight fait défiler', scroll.get() !== beforeKey, `avant=${beforeKey} après=${scroll.get()}`);
+
+console.log('\n【 Régression hooks — items vides puis remplies (cause de l’écran noir) 】');
+{
+  const mount = (list) => React.createElement(LibraryProvider, null,
+    React.createElement(MemoryRouter, null, React.createElement(MediaRow, { title: 'Films populaires', items: list, type: 'movie' })));
+  let threw = null;
+  try {
+    act(() => root.render(mount([])));
+    const vide = container.querySelector('.media-rail');
+    check('aucun rail rendu quand la liste est vide', vide === null);
+    act(() => root.render(mount(items)));
+  } catch (e) { threw = e; }
+  check('aucune exception quand les films arrivent après le chargement', threw === null, threw && threw.message);
+  check('les 24 cartes sont bien rendues au second rendu', container.querySelectorAll('.media-card').length === 24, String(container.querySelectorAll('.media-card').length));
+  // et retour à l'état vide : les hooks ne doivent pas non plus varier dans ce sens
+  let threw2 = null;
+  try { act(() => root.render(mount([]))); } catch (e) { threw2 = e; }
+  check('retour à une liste vide sans exception', threw2 === null, threw2 && threw2.message);
+}
+
+console.log('\n【 ChannelRail — rail de chaînes 】');
+{
+  const chans = Array.from({ length: 14 }, (_, i) => ({ slug: `tf1-${i}`, name: `TF1 ${i}`, category: 'Généraliste', country: 'France' }));
+  act(() => root.render(React.createElement(LibraryProvider, null,
+    React.createElement(MemoryRouter, null, React.createElement(ChannelRail, { title: 'Chaînes TV', hint: 'En direct', channels: chans })))));
+  const rail2 = container.querySelector('.channel-rail');
+  check('rail de chaînes rendu avec 14 cartes', container.querySelectorAll('.ch-card').length === 14, String(container.querySelectorAll('.ch-card').length));
+  check('rail focalisable au clavier', rail2?.getAttribute('tabindex') === '0');
+  const sc = fakeScrollable(rail2);
+  const pd = new dom.window.Event('pointerdown', { bubbles: true }); pd.clientX = 700; pd.pointerType = 'mouse';
+  const pm = new dom.window.Event('pointermove', { bubbles: true }); pm.clientX = 350;
+  act(() => { rail2.dispatchEvent(pd); rail2.dispatchEvent(pm); });
+  check('glisser fait défiler le rail de chaînes', sc.get() === 350, `scrollLeft=${sc.get()}`);
+  act(() => { rail2.dispatchEvent(new dom.window.Event('pointerup', { bubbles: true })); });
+  const wheel2 = Object.assign(new dom.window.Event('wheel', { bubbles: true, cancelable: true }), { deltaY: 120, deltaX: 0 });
+  act(() => rail2.dispatchEvent(wheel2));
+  check('molette → horizontal sur les chaînes', sc.get() === 470, `scrollLeft=${sc.get()}`);
+  check('flèches présentes', container.querySelectorAll('.rail-arrows button').length === 2);
+}
 
 console.log('\n【 Logos de chaînes 】');
 const catalogue = [

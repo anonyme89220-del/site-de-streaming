@@ -2,6 +2,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Header from './Header';
 import Footer from './Footer';
+import ErrorBoundary from './ErrorBoundary';
 
 export default function Layout() {
   const { pathname } = useLocation();
@@ -10,7 +11,9 @@ export default function Layout() {
     <div className="app-shell">
       <Header />
       <main className="app-main" id="main">
-        <Outlet />
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <Footer />
     </div>

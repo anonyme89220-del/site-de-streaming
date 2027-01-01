@@ -1311,3 +1311,5 @@ input { font: inherit; }
   white-space: pre-wrap; word-break: break-word;
 }
 .crash-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.channel-rail.is-compact .ch-card { flex-basis: 150px; }

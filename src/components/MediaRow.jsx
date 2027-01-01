@@ -12,10 +12,10 @@ export default function MediaRow({ title, subtitle, items = [], type, viewAll, w
   const [edges, setEdges] = useState({ start: true, end: false });
   const drag = useRef({ active: false, startX: 0, startScroll: 0, moved: false });
 
-  // ⚠️ Tous les hooks doivent être appelés AVANT tout retour anticipé : une rangée
-  // d'abord vide puis remplie (données qui arrivent) changerait le nombre de hooks
-  // entre deux rendus → React démonte la page (écran noir). Le `return null` est donc
-  // placé après le useEffect, tout en bas.
+  // ⚠ TOUS les hooks doivent être appelés avant tout retour anticipé :
+  // ce composant est rendu avec items=[] (chargement) puis avec les items,
+  // un retour placé plus haut ferait varier le nombre de hooks entre deux rendus
+  // (« Rendered more hooks than during the previous render ») → arbre démonté.
   const measure = useCallback(() => {
     const el = railRef.current;
     if (!el) return;
@@ -72,7 +72,7 @@ export default function MediaRow({ title, subtitle, items = [], type, viewAll, w
     return () => { el.removeEventListener('wheel', onWheel); window.removeEventListener('resize', onResize); };
   }, [measure, items.length]);
 
-  // Rendu nul seulement maintenant que tous les hooks ont été appelés.
+  // maintenant seulement, on peut sortir sans rien rendre
   if (!items.length) return null;
 
   return (
