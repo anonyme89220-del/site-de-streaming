@@ -189,7 +189,14 @@ body {
 /* ————————————————————————————————————————————————————————————————
    3. Rail « Plateformes »
    ———————————————————————————————————————————————————————————————— */
-.plat-rail { margin: clamp(20px, 3vw, 34px) 0 clamp(26px, 4vw, 44px); }
+.plat-rail {
+  margin: clamp(20px, 3vw, 34px) 0 clamp(26px, 4vw, 44px);
+  /* .rows-stack est une grille : sans min-width: 0, l' enfant ne peut pas
+     rétrécir sous sa largeur de contenu et le rail déborde sur toute la page
+     (3 166 px mesurés sur mobile 390 px) au lieu de défiler. */
+  min-width: 0;
+  width: 100%;
+}
 
 .plat-head {
   display: flex;
@@ -208,6 +215,9 @@ body {
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   padding: 4px 2px 10px;
+  min-width: 0;
+  /* le long des bords : rien ne doit dépasser de la page */
+  contain: paint;
 }
 .plat-row::-webkit-scrollbar { display: none; }
 
@@ -904,6 +914,13 @@ body {
   flex: 0 0 auto;
 }
 .pfm-avatar.av-fallback { border-radius: 8px; }
+
+/* Piste de grille implicite : sans minmax(0, 1fr), elle est sized par le
+   max-content de l'enfant le plus large — un rail horizontal de 13 tuiles
+   faisait donc 2 834 px sur un mobile de 390 px et faisait déborder TOUTE la
+   page (les rails de cartes étaient sauvés par leurs cartes en %). */
+.rows-stack { grid-template-columns: minmax(0, 1fr); }
+.poster-grid, .channel-grid { min-width: 0; }
 
 /* L'œilillet de rangée (« 25 CHAÎNES ») collait au titre : on respire. */
 .section-eyebrow { margin-inline-end: 10px; }
