@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ORION</title>
+    <script>
+      /* GitHub Pages renvoie ce fichier pour toute route inconnue :
+         on réinjecte le chemin demandé dans l'URL de la SPA. */
+      (function () {
+        var seg = location.pathname.split('/').filter(Boolean);
+        var base = location.hostname.endsWith('github.io') && seg.length ? '/' + seg[0] : '';
+        var path = location.pathname.slice(base.length) || '/';
+        location.replace(base + '/index.html?orion_path=' +
+          encodeURIComponent(path + location.search + location.hash));
+      })();
+    </script>
+  </head>
+  <body style="background:#07080b;color:#a3abb9;font-family:system-ui;padding:24px">
+    <p>Chargement d’ORION…</p>
+  </body>
+</html>
