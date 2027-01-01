@@ -23,7 +23,13 @@ export const img = (path, size = 'w500') =>
 export const backdrop = (path, size = 'w1280') =>
   path ? `${TMDB_IMG}/${size}${path}` : null;
 
-export const titleOf = (item) => item?.title || item?.name || 'Sans titre';
+// TMDB garde parfois le titre provisoire de la production (« Untitled James Bond »).
+// Sur une interface française, mieux vaut un libellé clair que ce texte brut.
+const PLACEHOLDER_TITLE = /^[\s"'(]*(untitled|sans titre|unknown title)/i;
+export const titleOf = (item) => {
+  const raw = (item?.title || item?.name || '').trim();
+  return !raw || PLACEHOLDER_TITLE.test(raw) ? 'Titre inédit' : raw;
+};
 export const typeOf = (item) => (item?.media_type === 'tv' ? 'tv' : 'movie');
 export const yearOf = (item) => {
   const date = item?.release_date || item?.first_air_date;

@@ -5,6 +5,15 @@ import { SAGAS } from '../config';
 import { tmdb, img, titleOf, yearOf, ratingOf } from '../lib/tmdb';
 import { useLibrary } from '../context/LibraryContext';
 
+// Fenêtre de sortie d'une saga : certains épisodes n'ont pas encore de date
+// (film annoncé), donc premier/dernier ne suffisent pas — on prend la première
+// et la dernière date réellement connues, sinon la pastille affichait « –2021 ».
+const spanOf = (parts) => {
+  const years = (parts || []).map((x) => x?.release_date?.slice(0, 4)).filter(Boolean);
+  if (!years.length) return '';
+  return years[0] === years[years.length - 1] ? years[0] : `${years[0]}–${years[years.length - 1]}`;
+};
+
 export default function Sagas() {
   const [collections, setCollections] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,6 +45,10 @@ export default function Sagas() {
   );
 
   const hero = sorted[0];
+  // TMDB garde le titre provisoire de l'épisode à venir (« Untitled James Bond ») :
+  // titleOf renvoie alors « Titre inédit », qu'on n'affiche pas dans le bouton.
+  const firstTitle = hero ? titleOf(hero.parts[0]) : '';
+  const startLabel = !firstTitle || firstTitle === 'Titre inédit' ? 'Commencer la saga' : `Commencer par ${firstTitle}`;
 
   return (
     <div className="page sagas-page">
@@ -61,7 +74,7 @@ export default function Sagas() {
             <p>{hero.overview || `${hero.parts.length} films à enchaîner.`}</p>
             <div className="hero-facts">
               <span className="fact"><Layers size={13} /> {hero.parts.length} films</span>
-              <span className="fact">{hero.parts[0]?.release_date?.slice(0, 4)}–{hero.parts[hero.parts.length - 1]?.release_date?.slice(0, 4)}</span>
+              {spanOf(hero.parts) && <span className="fact">{spanOf(hero.parts)}</span>}
               {hero.parts.some((p) => p.vote_average) && (
                 <span className="fact rating"><Star size={13} fill="currentColor" />
                   {(hero.parts.reduce((s, p) => s + (p.vote_average || 0), 0) / hero.parts.filter((p) => p.vote_average).length).toFixed(1).replace('.', ',')}
@@ -70,7 +83,7 @@ export default function Sagas() {
             </div>
             <div className="saga-hero-actions">
               <Link className="btn btn-primary" to={`/watch/movie/${hero.parts[0].id}`}>
-                <Play size={16} fill="currentColor" /> Commencer par {titleOf(hero.parts[0])}
+                <Play size={16} fill="currentColor" /> <span className="btn-label">{startLabel}</span>
               </Link>
               <span className="badge-vf">{lang.toUpperCase()}</span>
             </div>
@@ -89,7 +102,7 @@ export default function Sagas() {
               </div>
               <div className="saga-head-text">
                 <h3>{saga.name}</h3>
-                <span>{saga.parts.length} films · {saga.parts[0]?.release_date?.slice(0, 4)}–{saga.parts[saga.parts.length - 1]?.release_date?.slice(0, 4)}</span>
+                <span>{saga.parts.length} films{spanOf(saga.parts) ? ` · ${spanOf(saga.parts)}` : ''}</span>
               </div>
               <button className="icon-btn" aria-expanded={open === saga.id} aria-label="Déplier la saga">
                 {open === saga.id ? '−' : '+'}

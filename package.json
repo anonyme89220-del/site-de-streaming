@@ -17,7 +17,9 @@
     "boot": "esbuild scripts/test-targets.jsx --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/targets.mjs --log-level=error && node scripts/boot-all.mjs",
     "test:live": "esbuild scripts/live-render.mjs --bundle --platform=node --format=esm --jsx=automatic --loader:.css=empty --packages=external --outfile=.test/live-render.mjs --log-level=error && node .test/live-render.mjs",
     "shot": "node scripts/shot.mjs",
-    "check:live": "node scripts/verify-live.mjs"
+    "check:live": "node scripts/verify-live.mjs",
+    "audit:ui": "node scripts/audit-ui.mjs",
+    "audit:ui:all": "for s in \"1568 787\" \"1366 768\" \"1920 1080\" \"1280 720\" \"2560 1440\" \"390 844\"; do set -- $s; node scripts/audit-ui.mjs \"${AUDIT_BASE:-http://127.0.0.1:4173/}\" $1 $2 || exit 1; done"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",

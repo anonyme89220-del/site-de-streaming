@@ -774,7 +774,17 @@ body {
    ———————————————————————————————————————————————————————————————— */
 /* On réserve la bande du bas : sans ça, les puces tombent sur le résumé et
    sur les boutons (le contenu du héro est centré verticalement). */
-.hero-content { padding-bottom: clamp(148px, 19vh, 208px); }
+.hero-content { padding-bottom: clamp(126px, 16vh, 190px); }
+
+/* .hero est remonté derrière l'en-tête transparent (margin-top: -header-h, l'effet
+   « full bleed » de Netflix). Conséquence mesurée sur PC : sur les diapos au texte
+   haut — « Dune : Troisième partie » = titre sur 2 lignes + résumé sur 3 — le bloc
+   .hero-copy ne tenait plus et, aligné en bas, il débordait PAR LE HAUT : l'œilillet
+   « FILM À LA UNE · 3 / 8 » passait sous l'en-tête (11 px mangés à 1568×787).
+   On reserve la hauteur d'en-tête en haut du contenu : la copie ne peut plus
+   déborder au-dessus, quelle que soit la diapo. */
+.hero-content { padding-top: calc(var(--header-h) + clamp(6px, 1.6vh, 20px)); }
+.hero-copy { margin-top: auto; }
 .hero-switch {
   position: absolute;
   left: var(--pad);
@@ -817,7 +827,7 @@ body {
 @media (max-width: 780px) {
   /* on resserre : 84 svh de haut, c'est 200 px de noir entre les boutons et les puces */
   .hero { min-height: clamp(520px, 80svh, 760px); }
-  .hero-content { padding-bottom: 104px; }
+  .hero-content { padding-bottom: 96px; padding-top: calc(var(--header-h) + 6px); }
   .hero-switch { bottom: 46px; }
   .hero-scroll { display: none; }
   .hero-overview {
@@ -925,3 +935,67 @@ body {
 /* L'œilillet de rangée (« 25 CHAÎNES ») collait au titre : on respire. */
 .section-eyebrow { margin-inline-end: 10px; }
 .row-head { display: flex; align-items: baseline; gap: 2px; flex-wrap: wrap; }
+
+/* ————————————————————————————————————————————————————————————————
+   15. Correctifs d'interface PC relevés par l'audit navigateur
+       (node scripts/audit-ui.mjs — texte tronqué, chevauchements,
+        surfaces cliquables, déversement horizontal)
+   ———————————————————————————————————————————————————————————————— */
+
+/* Le halo de la page plateforme dépasse son conteneur de 20 % sur les côtés :
+   mesuré 235 px de défilement horizontal parasite sur /plateforme/netflix. */
+.plat-page { overflow-x: clip; }
+
+/* Flèches de rangée : 30×26 mesuré, trop petit pour une souris assurée. */
+.row-btn { min-width: 36px; min-height: 36px; }
+
+/* Pastilles du fil d'extraits : la barre fait 4 px, on élargit la ZONE cliquable
+   sans épaissir le trait (padding transparent, le visuel reste une fine lamelle). */
+.clip-pip {
+  width: 4px;
+  padding: 0 14px;
+  background-clip: content-box;
+  box-sizing: border-box;
+  min-height: 30px;
+}
+
+/* Liens secondaires trop bas (fil d'Ariane 37×15, « Accueil » 62×19) :
+   on garde le graphisme, on augmente la prise. */
+/* Le fil d'Ariane est en ligne unique à hauteur fixe : une marge verticale dans
+   le lien faisait déborder le texte (relevé par l'audit). On élargit la prise
+   horizontalement et on laisse la ligne respirer. */
+.crumbs { overflow: visible; line-height: 1.6; }
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding-inline: 2px 6px;
+}
+.plat-back { display: inline-flex; align-items: center; min-height: 30px; padding-block: 6px; }
+.tv-search input { min-height: 28px; }
+
+/* Titre du héro : l'interligne à .96 et la chasse négative rognent les jambages
+   (le « g » de « La Cage », mesuré 1 à 3 px de dépassement en hauteur). */
+.hero-title { line-height: 1.02; padding-bottom: .05em; }
+
+/* Bandeau « Sagas » : l'en-tête est en flex, et son contenu refusait de se
+   serrer (min-width:auto = largeur minimale de son texte). À 390 px de large,
+   il mesurait 416 px et débordait de son cadre de 58 px. */
+.saga-hero-content { min-width: 0; width: 100%; }
+
+/* Liens de pied de page : 21 px de prise (33×21 mesuré pour « Films »).
+   Sur une liste de navigation, on monte à 32 px sans toucher au graphisme. */
+.footer-links a { display: inline-flex; align-items: center; min-height: 32px; }
+
+/* Liens d'une phrase (crédits TMDB / Fluxora, 14 px de haut) : on ne peut pas
+   mettre un bloc en ligne sans casser l'alignement — on étend la zone cliquable
+   en padding, et on ouvre la ligne pour qu'elle contienne ce padding (sinon le
+   texte dépasse son contenant, relevé par l'audit à 2560 px). */
+.footer-bottom a { padding-block: 8px; }
+.footer-bottom span { line-height: 2.7; }
+
+/* Bouton « Commencer » du bandeau de saga : .btn est en white-space:nowrap, et
+   le titre de TMDB est long (mesuré 376 px dans une ligne de 316 px à 390 px de
+   large → le bouton sortait de l'écran). On laisse l'étiquette se serrer. */
+.saga-hero-actions .btn { max-width: 100%; min-width: 0; }
+.saga-hero-actions .btn .btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
