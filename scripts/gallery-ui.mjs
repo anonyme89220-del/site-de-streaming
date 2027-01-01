@@ -107,6 +107,34 @@ await page.waitForTimeout(400);
 check('« Vider la file » vide bien la file', (await page.locator('.gal-log div').count()) === 0);
 check('la carte de place demande le jeton avant de mentir', /Saisissez le jeton/.test((await page.locator('.gal-card').first().textContent()) || ''));
 
+console.log('\n【 Utiliser une image publiée comme avatar de profil 】');
+await page.goto(new URL('profils', BASE).href, { waitUntil: 'domcontentloaded' });
+await page.waitForSelector('.pf-page', { timeout: 30000 });
+await page.locator('.pf-avatar-plus').first().click();
+await page.waitForSelector('.pf-avatar-btn', { timeout: 15000 });
+await page.fill('.pf-name, .pf-form input[type=text]', 'Test');
+await page.locator('.pf-avatar-btn').click();
+await page.waitForSelector('.av-overlay .av-src', { timeout: 15000 });
+const onglet = page.getByRole('tab', { name: /Mes images publiées/ });
+check('le sélecteur propose vos images publiées', await onglet.count() === 1);
+const nb = (await onglet.textContent()) || '';
+check('le compteur reprend le nombre d’images publiées', /\d/.test(nb), nb);
+await onglet.click();
+await page.waitForTimeout(1200);
+const tuiles = await page.locator('.av-tile').count();
+check('les images publiées s’affichent comme avatars', tuiles > 0, `${tuiles} tuile(s)`);
+if (tuiles > 0) {
+  await page.locator('.av-tile').first().click();
+  await page.locator('.av-overlay [aria-label="Fermer le sélecteur"]').click();
+  await page.waitForTimeout(400);
+  const src = await page.locator('.pf-avatar-btn img').getAttribute('src');
+  check('l’avatar choisi pointe sur le fichier publié', /images\//.test(src || ''), String(src));
+}
+await page.getByRole('button', { name: /Terminé/ }).click();
+await page.waitForTimeout(900);
+const tuileProfil = await page.locator('.pf-grid img').first().getAttribute('src').catch(() => '');
+check('le profil créé garde l’image publiée après enregistrement', /images\//.test(tuileProfil || ''), String(tuileProfil));
+
 console.log('\n【 Page publique 】');
 await page.goto(new URL('galerie', BASE).href, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('.gallery-page', { timeout: 30000 });

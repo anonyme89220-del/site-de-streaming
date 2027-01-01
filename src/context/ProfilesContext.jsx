@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { assetUrl, avatarSrc, isAvatarId } from '../lib/site';
+import { assetUrl, avatarSrc, isAvatarId, isAvatarValue } from '../lib/site';
 import DEFAULT_AVATARS from '../data/default-avatars.json';
 
 /**
@@ -45,7 +45,7 @@ function sanitize(raw) {
         .map((p) => ({
           id: p.id,
           name: String(p.name).trim().slice(0, 24),
-          avatar: isAvatarId(p.avatar) ? p.avatar : defaultAvatar(p.name.length),
+          avatar: isAvatarValue(p.avatar) ? p.avatar : defaultAvatar(p.name.length),
           kid: Boolean(p.kid),
         }))
     : [];
@@ -89,7 +89,7 @@ export function ProfilesProvider({ children }) {
       const profile = {
         id: uid(),
         name,
-        avatar: isAvatarId(data?.avatar) ? data.avatar : defaultAvatar(name.length + Date.now()),
+        avatar: isAvatarValue(data?.avatar) ? data.avatar : defaultAvatar(name.length + Date.now()),
         kid: Boolean(data?.kid),
       };
       setState((s) => (s.profiles.length >= MAX_PROFILES ? s : { profiles: [...s.profiles, profile], current: profile.id }));

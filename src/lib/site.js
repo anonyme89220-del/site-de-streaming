@@ -29,6 +29,22 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function isAvatarId(id) {
   return typeof id === 'string' && UUID_RE.test(id);
 }
-export function avatarSrc(id) {
-  return isAvatarId(id) ? assetUrl(`avatars/${id}.webp`) : null;
+// Un avatar peut désormais venir de trois endroits : la banque Netflix (UUID),
+// le dépôt lui-même (« images/mon-fichier.webp », publié depuis /maj-galerie),
+// ou une adresse absolue. Sans cette ouverture, toute image publiée retombait
+// silencieusement sur les initiales du profil.
+const ASSET_PATH_RE = /^[\w.-]+(?:\/[\w .-]+)*\.(?:webp|png|jpe?g|gif|avif)$/i;
+
+export function avatarSrc(value) {
+  if (typeof value !== 'string' || !value) return null;
+  const v = value.trim();
+  if (/^https?:\/\//i.test(v)) return v;
+  if (isAvatarId(v)) return assetUrl(`avatars/${v}.webp`);
+  if (ASSET_PATH_RE.test(v) && !v.includes('..')) return assetUrl(v);
+  return null;
+}
+
+/** Valeur d'avatar acceptée par les profils : identifiant Netflix, chemin ou URL. */
+export function isAvatarValue(value) {
+  return avatarSrc(value) !== null;
 }

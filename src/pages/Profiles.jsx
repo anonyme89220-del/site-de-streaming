@@ -72,7 +72,7 @@ export default function Profiles() {
               <AvatarImg id={draft.avatar} name={draft.name} size={160} />
               <span className="pf-avatar-cta">Changer l'avatar</span>
             </button>
-            <p className="pf-hint">Parmi {avatars.length || 1190} avatars Netflix — Stranger Things, Wednesday, Arcane, She-Ra, Cobra Kai…</p>
+            <p className="pf-hint">Parmi {avatars.length || 1190} avatars Netflix, ou vos propres images publiées — l’onglet « Mes images » du sélecteur.</p>
           </div>
 
           <form

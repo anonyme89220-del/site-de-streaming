@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Shuffle, X, Search as SearchIcon } from 'lucide-react';
+import { Check, Images, Shuffle, X, Search as SearchIcon } from 'lucide-react';
 import { useAvatars } from '../context/ProfilesContext';
-import { avatarSrc } from '../lib/site';
+import { assetUrl, avatarSrc } from '../lib/site';
+
+// Liste des images publiées depuis /maj-galerie : chargée une fois par session,
+// partagée entre toutes les ouvertures du sélecteur.
+let galleryCache = null;
 
 const PAGE = 240;       // rendu paginé : 1190 <img> d'un coup saturerait le DOM
 const SECTION = 96;     // par catégorie, quand rien n'est filtré
@@ -15,6 +19,9 @@ const SECTION = 96;     // par catégorie, quand rien n'est filtré
  */
 export default function AvatarPicker({ value, onChange, onClose, title = 'Choisis un avatar' }) {
   const { avatars, loading } = useAvatars();
+  const [source, setSource] = useState('netflix');
+  const [gallery, setGallery] = useState(galleryCache || []);
+  const [galleryLoading, setGalleryLoading] = useState(!galleryCache);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [show, setShow] = useState('');
@@ -24,28 +31,48 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
 
   const categories = useMemo(() => {
     const counts = new Map();
-    for (const a of avatars) counts.set(a.category, (counts.get(a.category) || 0) + 1);
+    for (const a of pool) counts.set(a.category, (counts.get(a.category) || 0) + 1);
     return [...counts.entries()].sort((x, y) => y[1] - x[1]);
-  }, [avatars]);
+  }, [pool]);
 
   const shows = useMemo(() => {
     const counts = new Map();
-    for (const a of avatars) if (!category || a.category === category) counts.set(a.show, (counts.get(a.show) || 0) + 1);
+    for (const a of pool) if (!category || a.category === category) counts.set(a.show, (counts.get(a.show) || 0) + 1);
     return [...counts.entries()].sort((x, y) => x[0].localeCompare(y[0], 'fr'));
-  }, [avatars, category]);
+  }, [pool, category]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return avatars.filter(
+    return pool.filter(
       (a) =>
         (!category || a.category === category) &&
         (!show || a.show === show) &&
         (!q || a.name.toLowerCase().includes(q) || a.show.toLowerCase().includes(q))
     );
-  }, [avatars, query, category, show]);
+  }, [pool, query, category, show]);
 
   const grouped = !query.trim() && !category && !show;
   const visible = grouped ? filtered : filtered.slice(0, limit);
+
+  useEffect(() => {
+    if (galleryCache) { setGallery(galleryCache); setGalleryLoading(false); return; }
+    let alive = true;
+    fetch(assetUrl('data/gallery.json'), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => {
+        const list = (d?.items || []).map((it) => ({
+          id: it.src || `images/${it.file}`, name: it.name || it.file, show: 'Mes images', category: 'Mes images',
+        }));
+        galleryCache = list;
+        if (alive) { setGallery(list); setGalleryLoading(false); }
+      })
+      .catch(() => alive && setGalleryLoading(false));
+    return () => { alive = false; };
+  }, []);
+
+  // Tout le sélecteur travaille sur « pool » : la banque Netflix ou vos images.
+  const pool = source === 'galerie' ? gallery : avatars;
+  const busy = source === 'netflix' ? loading : galleryLoading;
 
   useEffect(() => { searchRef.current?.focus(); }, []);
 
@@ -61,9 +88,9 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
   }, [query, category, show]);
 
   const pickRandom = useCallback(() => {
-    const pool = filtered.length ? filtered : avatars;
-    if (pool.length) onChange?.(pool[Math.floor(Math.random() * pool.length)].id);
-  }, [filtered, avatars, onChange]);
+    const draw = filtered.length ? filtered : pool;
+    if (draw.length) onChange?.(draw[Math.floor(Math.random() * draw.length)].id);
+  }, [filtered, pool, onChange]);
 
   const Tile = useCallback(({ a }) => {
     const selected = a.id === value;
@@ -90,9 +117,9 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
     return categories.map(([name, count]) => ({
       name,
       count,
-      rows: avatars.filter((a) => a.category === name).slice(0, SECTION),
+      rows: pool.filter((a) => a.category === name).slice(0, SECTION),
     }));
-  }, [grouped, categories, avatars]);
+  }, [grouped, categories, pool]);
 
   return (
     <div className="av-overlay" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
@@ -101,15 +128,26 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
           <div>
             <h3 className="av-title">{title}</h3>
             <p className="av-sub">
-              {loading
-                ? 'Chargement de la galerie…'
-                : `${filtered.length} avatar${filtered.length > 1 ? 's' : ''} · ${categories.length} catégories · ${avatars.length} au total`}
+              {busy
+                ? 'Chargement…'
+                : source === 'galerie'
+                  ? `${filtered.length} image${filtered.length > 1 ? 's' : ''} sur ${pool.length} publiées par vous`
+                  : `${filtered.length} avatar${filtered.length > 1 ? 's' : ''} · ${categories.length} catégories · ${pool.length} au total`}
             </p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer le sélecteur">
             <X size={18} />
           </button>
         </header>
+
+        <div className="av-sources" role="tablist" aria-label="Source des avatars">
+          <button type="button" role="tab" aria-selected={source === 'netflix'} className={`av-src ${source === 'netflix' ? 'is-on' : ''}`} onClick={() => setSource('netflix')}>
+            Avatars Netflix <em>{avatars.length}</em>
+          </button>
+          <button type="button" role="tab" aria-selected={source === 'galerie'} className={`av-src ${source === 'galerie' ? 'is-on' : ''}`} onClick={() => setSource('galerie')}>
+            <Images size={14} /> Mes images publiées <em>{gallery.length}</em>
+          </button>
+        </div>
 
         <div className="av-tools">
           <div className="av-field">
@@ -136,7 +174,7 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
 
         <div className="av-cats" role="tablist" aria-label="Catégories d'avatars">
           <button type="button" role="tab" aria-selected={!category} className={`av-cat ${!category ? 'is-on' : ''}`} onClick={() => setCategory('')}>
-            Toutes <em>{avatars.length}</em>
+            Toutes <em>{pool.length}</em>
           </button>
           {categories.map(([name, n]) => (
             <button
@@ -153,7 +191,9 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
         </div>
 
         {!loading && filtered.length === 0 ? (
-          <p className="av-none">Aucun avatar pour « {query} » dans cette catégorie. Essaie un autre nom.</p>
+          <p className="av-none">{pool.length === 0 && source === 'galerie'
+            ? 'Aucune image publiée pour l’instant : publiez-en depuis la zone d’ajout de la galerie.'
+            : `Aucun résultat pour « ${query} » dans cette catégorie. Essaie un autre nom.`}</p>
         ) : (
           <div className="av-scroll" ref={scrollRef}>
             {grouped ? (
@@ -179,7 +219,7 @@ export default function AvatarPicker({ value, onChange, onClose, title = 'Choisi
                 )}
               </>
             )}
-            {loading && <p className="av-none">Chargement des avatars…</p>}
+            {busy && <p className="av-none">Chargement…</p>}
           </div>
         )}
       </div>

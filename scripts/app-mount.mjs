@@ -262,5 +262,20 @@ check('ajout : le mot de passe est de type password', !!admin.host.querySelector
 check('ajout : aucune erreur React', errors.length === 0, errors.slice(0, 2).join(' | '));
 
 
+/* ---------- Avatars issus de la galerie publiée ---------- */
+console.log('\n【 Un profil peut utiliser une image publiée comme avatar 】');
+dom.window.localStorage.setItem('orion.profiles.v1', JSON.stringify({
+  profiles: [{ id: '00000000-0000-4000-8000-0000000000aa', name: 'Alex', avatar: 'images/voltron.webp', kid: false }],
+  current: '00000000-0000-4000-8000-0000000000aa',
+}));
+const withGalleryAvatar = await renderAt('/profils');
+const avImg = withGalleryAvatar.host.querySelector('.pf-avatar img');
+check('l’avatar « images/… » n’est pas remplacé par les initiales', !!avImg,
+  withGalleryAvatar.host.querySelector('.av-fallback') ? 'retombé sur les initiales' : 'aucune image');
+check('l’avatar pointe bien sur le fichier publié', !!avImg && /images\/voltron\.webp$/.test(avImg.getAttribute('src') || ''),
+  avImg ? avImg.getAttribute('src') : '-');
+check('aucune erreur React avec un avatar du dépôt', errors.length === 0, errors.slice(0, 2).join(' | '));
+
+
 console.log(`\n${pass} réussis, ${fail} échoués`);
 process.exit(fail ? 1 : 0);
