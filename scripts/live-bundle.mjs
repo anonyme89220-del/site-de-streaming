@@ -92,10 +92,15 @@ if (ROUTE.startsWith('tv/watch')) {
 console.log('écran d’erreur      :', crash ? 'OUI' : 'non');
 if (errors.length) console.log('erreurs JS          :', errors.slice(0, 3));
 
+// critère selon la route : le catalogue affiche des cartes, la TV des tuiles,
+// la lecture TV une iframe + un titre. « tiles > 0 » sur toutes les routes était
+// faux pour /films et /series, qui n'ont aucune tuile de chaîne.
 const ok = ROUTE.startsWith('tv/watch')
   ? len > 8000 && !!iframe && !!watchTitle && !crash && errors.length === 0
-  : ROUTE
+  : ROUTE === 'tv'
     ? len > 8000 && tiles > 0 && !crash && errors.length === 0
-    : len > 20000 && cards > 20 && tiles > 0 && !crash && errors.length === 0;
+    : ROUTE
+      ? len > 8000 && (cards > 0 || tiles > 0) && !crash && errors.length === 0
+      : len > 20000 && cards > 20 && tiles > 0 && !crash && errors.length === 0;
 console.log(`\n${ok ? '✅ Le site en ligne s’affiche correctement' : '❌ Le site en ligne ne s’affiche pas'}`);
 process.exit(ok ? 0 : 1);
