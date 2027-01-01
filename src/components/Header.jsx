@@ -5,6 +5,7 @@ import { useLibrary } from '../context/LibraryContext';
 import { multiSearch, titleOf, typeOf, yearOf, img } from '../lib/tmdb';
 import { getAllChannels } from '../lib/fluxora';
 import ChannelLogo from './ChannelLogo';
+import ProfileMenu from './ProfileMenu';
 
 const NAV = [
   { to: '/', label: 'Accueil', end: true },
@@ -122,6 +123,7 @@ export default function Header() {
           >
             <Search size={19} />
           </button>
+          <ProfileMenu />
           <Link to="/ma-liste" className="icon-btn list-btn" aria-label="Ma liste" title="Ma liste">
             <Bookmark size={19} />
             {favorites.length > 0 && <span className="count-dot">{favorites.length}</span>}

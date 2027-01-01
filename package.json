@@ -12,9 +12,9 @@
     "check": "npm run lint && npm run build && npm run hooks && npm run smoke && npm run test:ui && npm run test:app && npm run boot",
     "lint": "eslint src",
     "hooks": "node scripts/hooks-audit.mjs",
-    "test:ui": "esbuild scripts/interact.mjs --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/interact.run.mjs --log-level=error && node .test/interact.run.mjs",
-    "test:app": "esbuild scripts/app-mount.mjs --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/app-mount.run.mjs --log-level=error && node .test/app-mount.run.mjs",
-    "boot": "esbuild scripts/boot.mjs --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/boot.run.mjs --log-level=error && node scripts/boot-all.mjs",
+    "test:ui": "esbuild scripts/test-targets.jsx --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/targets.mjs --log-level=error && node scripts/interact.mjs",
+    "test:app": "esbuild scripts/test-targets.jsx --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/targets.mjs --log-level=error && node scripts/app-mount.mjs",
+    "boot": "esbuild scripts/test-targets.jsx --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/targets.mjs --log-level=error && node scripts/boot-all.mjs",
     "test:live": "esbuild scripts/live-render.mjs --bundle --platform=node --format=esm --jsx=automatic --loader:.css=empty --packages=external --outfile=.test/live-render.mjs --log-level=error && node .test/live-render.mjs"
   },
   "dependencies": {

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Radio, Search, AlertTriangle, RefreshCw, Star, LayoutGrid, Rows3, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Loader2, Radio, Search, AlertTriangle, RefreshCw, Star  , LayoutGrid, Rows3, X } from 'lucide-react';
 import ChannelRail from '../components/ChannelRail';
 import ChannelCard from '../components/ChannelCard';
 import { getAllChannels, channelCategories } from '../lib/fluxora';

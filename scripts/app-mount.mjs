@@ -8,6 +8,7 @@
  * Lancer via `npm run test:app`.
  */
 import { JSDOM } from 'jsdom';
+import { seedProfiles } from './test-seed.mjs';   // sans dépendance React → import statique sûr
 import React from 'react';
 
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'https://orion.test/' });
@@ -22,6 +23,7 @@ globalThis.CustomEvent = dom.window.CustomEvent;
 globalThis.KeyboardEvent = dom.window.KeyboardEvent;
 globalThis.getComputedStyle = dom.window.getComputedStyle;
 globalThis.localStorage = dom.window.localStorage;
+seedProfiles(dom.window.localStorage);
 globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 0);
 globalThis.cancelAnimationFrame = clearTimeout;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -74,8 +76,7 @@ globalThis.fetch = async (url) => {
 const { createRoot } = await import('react-dom/client');
 const { act } = await import('react');
 const { MemoryRouter } = await import('react-router-dom');
-const App = (await import('../src/App')).default;
-const { LibraryProvider } = await import('../src/context/LibraryContext');
+const { App, LibraryProvider, ProfilesProvider } = await import('../.test/targets.mjs');
 
 let pass = 0; let fail = 0;
 const check = (label, cond, extra = '') => {
@@ -99,8 +100,9 @@ async function renderAt(route, { settle = 8 } = {}) {
   await act(async () => {
     root.render(
       React.createElement(React.StrictMode, null,
-        React.createElement(LibraryProvider, null,
-          React.createElement(MemoryRouter, { initialEntries: [route] }, React.createElement(App, null))))
+        React.createElement(ProfilesProvider, null,
+          React.createElement(LibraryProvider, null,
+            React.createElement(MemoryRouter, { initialEntries: [route] }, React.createElement(App, null)))))
     );
   });
   for (let i = 0; i < settle; i += 1) {
@@ -126,13 +128,13 @@ check('filtre anti-crash : aucun message d’erreur affiché', !home.host.queryS
 
 // navigation interne : un rail vide qui se remplit = le bug
 console.log('\n【 Rejeu exact du bug — rangée vide puis remplie 】');
-const MediaRow = (await import('../src/components/MediaRow')).default;
+const { MediaRow } = await import('../.test/targets.mjs');
 errors.length = 0;
 const host2 = document.createElement('div');
 document.body.appendChild(host2);
 const root2 = createRoot(host2);
 const rowProps = { title: 'Test', type: 'movie' };
-await act(async () => { root2.render(React.createElement(LibraryProvider, null, React.createElement(MemoryRouter, null, React.createElement(MediaRow, { ...rowProps, items: [] })))); });
+await act(async () => { root2.render(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null, React.createElement(MemoryRouter, null, React.createElement(MediaRow, { ...rowProps, items: [] }))))); });
 const emptyOk = host2.innerHTML === ''; // le composant doit rendre null sans casser
 await act(async () => { root2.render(React.createElement(LibraryProvider, null, React.createElement(MemoryRouter, null, React.createElement(MediaRow, { ...rowProps, items: [movie(9, 'Après')] })))); });
 check('rangée vide → ne plante pas', emptyOk);
@@ -166,7 +168,7 @@ check('/title : titre affiché', detail.host.innerHTML.includes('Titre 27205'));
 
 console.log('\n【 Filet de sécurité — un composant qui plante 】');
 {
-  const ErrorBoundary = (await import('../src/components/ErrorBoundary')).default;
+  const { ErrorBoundary } = await import('../.test/targets.mjs');
   const Bomb = () => { throw new Error('boom de test'); };
   const host3 = document.createElement('div');
   document.body.appendChild(host3);

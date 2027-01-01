@@ -10,10 +10,12 @@
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import { seedProfiles } from './test-seed.mjs';   // sans dépendance React → import statique sûr
 
 const route = process.argv[2] || '/';
 execSync('mkdir -p .test/cache', { cwd: new URL('.', import.meta.url).pathname });
-process.env.NODE_ENV = 'production';
+// NB : pas de NODE_ENV=production ici — `act()` est retiré des builds React
+// de production, et c'est justement lui qui permet d'attendre les effets.
 
 const dom = new JSDOM(readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8'), {
   url: `https://orion.test${route}`,
@@ -23,8 +25,13 @@ const dom = new JSDOM(readFileSync(new URL('../dist/index.html', import.meta.url
 const g = globalThis;
 g.window = dom.window;
 g.document = dom.window.document;
-for (const k of ['navigator', 'location', 'localStorage', 'getComputedStyle', 'history', 'scrollTo', 'scrollBy']) {
-  g[k] = dom.window[k]?.bind?.(dom.window) ?? (() => {});
+// `navigator`, `location`, `history` sont des objets : surtout pas les binder
+// (react-dom lit navigator.userAgent à son initialisation).
+for (const k of ['navigator', 'location', 'localStorage', 'history', 'sessionStorage']) {
+  g[k] = dom.window[k];
+}
+for (const k of ['getComputedStyle', 'scrollTo', 'scrollBy']) {
+  g[k] = typeof dom.window[k] === 'function' ? dom.window[k].bind(dom.window) : () => {};
 }
 for (const k of ['HTMLElement', 'Element', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'CustomEvent', 'DOMParser']) {
   g[k] = dom.window[k];
@@ -51,14 +58,15 @@ try {
   const { act } = React;
   const { createRoot } = await import('react-dom/client');
   const { BrowserRouter } = await import('react-router-dom');
-  const { LibraryProvider } = await import('../src/context/LibraryContext.jsx');
-  const App = (await import('../src/App.jsx')).default;
+  const { LibraryProvider, ProfilesProvider, App } = await import('../.test/targets.mjs');
 
+  seedProfiles(dom.window.localStorage);
   const root = createRoot(document.getElementById('root'));
   await act(async () => {
     root.render(
-      React.createElement(LibraryProvider, null,
-        React.createElement(BrowserRouter, null, React.createElement(App)))
+      React.createElement(ProfilesProvider, null,
+        React.createElement(LibraryProvider, null,
+          React.createElement(BrowserRouter, null, React.createElement(App))))
     );
   });
   await act(async () => { await new Promise((r) => setTimeout(r, 3500)); }); // effets réseau

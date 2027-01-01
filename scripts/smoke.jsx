@@ -3,19 +3,24 @@ import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
 import { LibraryProvider } from '../src/context/LibraryContext';
+import { ProfilesProvider } from '../src/context/ProfilesContext';
+import { memoryStorage } from './test-seed.mjs';
 
-const routes = ['/', '/films', '/series', '/tv', '/sagas', '/ma-liste', '/recherche?q=dune', '/title/movie/27205', '/watch/movie/27205', '/tv/watch/france-2-hd-b', '/nope'];
-globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+const routes = ['/', '/films', '/series', '/tv', '/sagas', '/ma-liste', '/recherche?q=dune', '/title/movie/27205', '/watch/movie/27205', '/tv/watch/france-2-hd-b', '/profils', '/nope'];
+// Profil déjà choisi : sinon Layout redirige tout vers /profils et on ne testerait que l'écran d'accueil.
+globalThis.localStorage = memoryStorage();
 
 let failures = 0;
 for (const route of routes) {
   try {
     const html = renderToString(
-      <LibraryProvider>
-        <MemoryRouter initialEntries={[route]}>
-          <App />
-        </MemoryRouter>
-      </LibraryProvider>
+      <ProfilesProvider>
+        <LibraryProvider>
+          <MemoryRouter initialEntries={[route]}>
+            <App />
+          </MemoryRouter>
+        </LibraryProvider>
+      </ProfilesProvider>
     );
     const size = html.length;
     if (size < 200) { console.log(`FAIL ${route} → rendu vide (${size} octets)`); failures++; }

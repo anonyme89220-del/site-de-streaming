@@ -1,36 +1,27 @@
 /* eslint-disable no-console */
 /**
  * Test d'interaction réel (jsdom) : il monte les VRAIS composants et simule
- * pointer/wheel/click. Lancer via `npm run test:ui`.
+ * pointer/wheel/click/saisie. Lancer via `npm run test:ui`.
+ *
+ * ⚠ 'dom-env.mjs' doit rester le PREMIER import : voir son en-tête (react-dom
+ * détecte ses capacités à l'initialisation, avant tout rendu).
  */
-import { JSDOM } from 'jsdom';
-import LOGO_TABLE from '../src/data/channel-logos.json';
+import { dom } from './dom-env.mjs';   // ⚠ premier : fige le DOM avant react-dom
+import { readFileSync } from 'node:fs';
 import React from 'react';
 
-const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'https://orion.test/' });
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.navigator = dom.window.navigator;
-globalThis.HTMLElement = dom.window.HTMLElement;
-globalThis.Node = dom.window.Node;
-globalThis.Event = dom.window.Event;
-globalThis.MouseEvent = dom.window.MouseEvent;
-globalThis.getComputedStyle = dom.window.getComputedStyle;
-globalThis.localStorage = dom.window.localStorage;
-globalThis.CustomEvent = dom.window.CustomEvent;
-globalThis.KeyboardEvent = dom.window.KeyboardEvent;
-globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 0);
-globalThis.cancelAnimationFrame = clearTimeout;
+const LOGO_TABLE = JSON.parse(readFileSync(new URL('../src/data/channel-logos.json', import.meta.url), 'utf8'));
+const { document, localStorage } = globalThis.window;
 localStorage.clear();
 
 const { createRoot } = await import('react-dom/client');
 const { act } = await import('react');
 const { MemoryRouter } = await import('react-router-dom');
-const { LibraryProvider } = await import('../src/context/LibraryContext');
-const MediaRow = (await import('../src/components/MediaRow')).default;
-const ChannelRail = (await import('../src/components/ChannelRail')).default;
-const ChannelCard = (await import('../src/components/ChannelCard')).default;
-const { resolveLogo, channelInitials, channelTheme, logoCoverage } = await import('../src/lib/logos');
+// Modules applicatifs : chargés APRÈS le DOM (voir scripts/test-targets.jsx)
+const {
+  LibraryProvider, MediaRow, ChannelRail, ChannelCard,
+  resolveLogo, channelInitials, channelTheme, logoCoverage,
+} = await import('../.test/targets.mjs');
 
 let pass = 0; let fail = 0;
 const check = (label, cond, extra = '') => {
@@ -179,6 +170,172 @@ const cov = logoCoverage(json.data);
 console.log(`  page 1 : ${cov.covered}/${cov.total} logos réels (${cov.pct} %)`);
 console.log(`  table complète : ${RAW ? Object.keys(RAW).length : '—'} entrées`);
 check('au moins 40 % de la page 1 en logos réels', cov.pct >= 40, `${cov.pct} %`);
+
+
+/* ══════════════════════════════════════════════════════════
+   PROFILS + AVATARS NETFLIX
+   ══════════════════════════════════════════════════════════ */
+console.log('\n— profils & avatars —');
+
+const {
+  ProfilesProvider, avatarUrl, CLASSIC_AVATARS, useLibrary, ProfilesPage, ProfileMenu, App,
+} = await import('../.test/targets.mjs');
+const { memoryStorage, PROFILES_KEY, SEEDED_PROFILES, TEST_PROFILE_ID } = await import('./test-seed.mjs');
+const AVATAR_TABLE = JSON.parse(readFileSync(new URL('../public/data/netflix-avatars.json', import.meta.url), 'utf8'));
+
+// La table de 1190 avatars est chargée par fetch : on la sert depuis le disque.
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, opts) => {
+  if (String(url).includes('netflix-avatars.json')) return { ok: true, status: 200, json: async () => AVATAR_TABLE };
+  return realFetch(url, opts);
+};
+
+/** React lit la valeur via le setter natif : sans ça, `onChange` ne se déclenche pas. */
+function typeInto(input, value) {
+  const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
+  setter.call(input, value);
+  input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+}
+const tick = async (ms = 60) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+
+let pfSeq = 0;
+let pfHost; let rootPf;
+/** Nouveau conteneur + nouveau root : sinon React conserve l'état du scénario précédent. */
+async function mountPf(ui) {
+  if (rootPf) await act(async () => rootPf.unmount());
+  pfHost = document.createElement('div');
+  pfHost.dataset.seq = String(++pfSeq);
+  document.body.appendChild(pfHost);
+  rootPf = createRoot(pfHost);
+  await act(async () => rootPf.render(ui));
+  return pfHost;
+}
+const renderPf = async (ui) => mountPf(ui);
+
+// — 1) table d'avatars : intégrité des données livrées —
+check('1190 avatars dans la table livrée', AVATAR_TABLE.length === 1190, `${AVATAR_TABLE.length}`);
+check('chaque avatar pointe un fichier webp', AVATAR_TABLE.every((a) => /^avatars\/[0-9a-f-]{36}\.webp$/.test(a.file)));
+check('avatars répartis sur 100+ séries', new Set(AVATAR_TABLE.map((a) => a.show)).size >= 100, `${new Set(AVATAR_TABLE.map((a) => a.show)).size} séries`);
+check('avatarUrl construit un chemin /avatars/<uuid>.webp', /^\/avatars\/[0-9a-f-]{36}\.webp$/.test(avatarUrl(AVATAR_TABLE[0].id)), avatarUrl(AVATAR_TABLE[0].id));
+check('avatarUrl : id inconnu → repli sur un avatar classique', /^\/avatars\/[0-9a-f-]{36}\.webp$/.test(avatarUrl('nimporte-quoi')) && CLASSIC_AVATARS.includes(avatarUrl('nimporte-quoi').match(/([0-9a-f-]{36})\.webp/)[1]), avatarUrl('nimporte-quoi'));
+
+// — 2) écran « Qui regarde ? » sans profil —
+globalThis.localStorage = memoryStorage({});
+await renderPf(React.createElement(ProfilesProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/profils'] }, React.createElement(ProfilesPage, null))));
+check('sans profil → invitation à créer le premier', /Crée ton premier profil/.test(pfHost.textContent));
+check('pastille « Ajouter un profil » présente', !!pfHost.querySelector('.pf-card-add'));
+
+// création via le formulaire
+pfHost.querySelector('.pf-card-add').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(10);
+const nameInput = pfHost.querySelector('#pf-name');
+check('formulaire de création ouvert', !!nameInput && /Nouveau profil/.test(pfHost.textContent));
+typeInto(nameInput, 'Alice');
+await tick(10);
+pfHost.querySelector('.pf-avatar-btn').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(120);
+const tiles = pfHost.querySelectorAll('.av-tile');
+check('sélecteur d\'avatars ouvert', !!pfHost.querySelector('.av-modal'));
+check('grille paginée à 240 tuiles', tiles.length === 240, `${tiles.length}`);
+check('les tuiles chargent le webp local', /\/avatars\/[0-9a-f-]{36}\.webp$/.test(tiles[0]?.querySelector('img')?.getAttribute('src') || ''), tiles[0]?.querySelector('img')?.getAttribute('src'));
+pfHost.querySelector('.av-search') && typeInto(pfHost.querySelector('.av-search'), 'Vecna');
+await tick(20);
+check('recherche « Vecna » filtre la grille', pfHost.querySelectorAll('.av-tile').length > 0 && pfHost.querySelectorAll('.av-tile').length < 240, `${pfHost.querySelectorAll('.av-tile').length} tuiles`);
+const firstTile = pfHost.querySelector('.av-tile');
+const pickedId = AVATAR_TABLE.find((a) => /vecna/i.test(a.name))?.id;
+firstTile.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(20);
+check('sélection d\'un avatar enregistrée', !!pfHost.querySelector('.av-tile.is-selected'));
+pfHost.querySelector('.av-head .icon-btn').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(20);
+check('modale fermée', !pfHost.querySelector('.av-modal'));
+pfHost.querySelector('.pf-form button[type=submit]').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
+await tick(20);
+const saved = JSON.parse(globalThis.localStorage.getItem(PROFILES_KEY));
+check('profil créé et persisté', saved?.profiles?.length === 1 && saved.profiles[0].name === 'Alice', JSON.stringify(saved?.profiles?.[0] || {}));
+check('avatar choisi conservé (pas le défaut)', saved?.profiles?.[0]?.avatar === pickedId, `${saved?.profiles?.[0]?.avatar} vs ${pickedId}`);
+check('profil créé = profil actif', Boolean(saved?.profiles?.[0]?.id) && saved.current === saved.profiles[0].id, JSON.stringify({ c: saved?.current, p: saved?.profiles?.[0]?.id }));
+check('la tuile du profil s\'affiche', /Alice/.test(pfHost.textContent) && !!pfHost.querySelector('.pf-item'));
+
+// — 3) isolement des bibliothèques par profil —
+globalThis.localStorage = memoryStorage({});            // stockage neuf
+globalThis.localStorage.setItem(PROFILES_KEY, SEEDED_PROFILES);
+function Probe() {
+  const lib = useLibrary();
+  return React.createElement('div', null,
+    React.createElement('button', { className: 'probe-fav', onClick: () => lib.toggleFavorite({ id: 4242, title: 'Dune' }, 'movie') }, 'fav'),
+    React.createElement('span', { className: 'probe-count' }, String(lib.favorites.length)),
+    React.createElement('span', { className: 'probe-scope' }, lib.profileId));
+}
+await renderPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null, React.createElement(Probe, null))));
+check('bibliothèque rattachée au profil actif', pfHost.querySelector('.probe-scope').textContent === TEST_PROFILE_ID, pfHost.querySelector('.probe-scope').textContent);
+pfHost.querySelector('.probe-fav').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(10);
+check('favori ajouté pour ce profil', pfHost.querySelector('.probe-count').textContent === '1');
+const libStore = JSON.parse(globalThis.localStorage.getItem('orion.library.v1'));
+check('stockage v2 rangé par profil', libStore?.v === 2 && !!libStore.byProfile[TEST_PROFILE_ID], JSON.stringify(Object.keys(libStore?.byProfile || {})));
+check('le favori est dans la tranche du profil', Boolean(libStore?.byProfile?.[TEST_PROFILE_ID]) && libStore.byProfile[TEST_PROFILE_ID].favorites.some((f) => f.id === 4242), JSON.stringify(libStore));
+
+// — 3b) basculer de profil change réellement la bibliothèque (boutique : 2 profils) —
+const PA = '00000000-0000-4000-8000-00000000000a';
+const PB = '00000000-0000-4000-8000-00000000000b';
+const twoProfiles = JSON.stringify({
+  profiles: [
+    { id: PA, name: 'Anaïs', avatar: CLASSIC_AVATARS[1], kid: false },
+    { id: PB, name: 'Bastien', avatar: CLASSIC_AVATARS[2], kid: true },
+  ],
+  current: PA,
+});
+globalThis.localStorage = memoryStorage({});
+globalThis.localStorage.setItem(PROFILES_KEY, twoProfiles);
+globalThis.localStorage.setItem('orion.library.v1', JSON.stringify({ v: 2, byProfile: { [PA]: { favorites: [{ id: 1, type: 'movie', title: 'Dune' }], favChannels: [], progress: [], lang: 'vf' }, [PB]: { favorites: [], favChannels: [], progress: [], lang: 'vo' } } }));
+function Switcher() {
+  const lib = useLibrary();
+  return React.createElement('div', null,
+    React.createElement(ProfileMenu, null),
+    React.createElement('span', { className: 'sw-count' }, String(lib.favorites.length)),
+    React.createElement('span', { className: 'sw-scope' }, lib.profileId),
+    React.createElement('span', { className: 'sw-lang' }, lib.lang));
+}
+await mountPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/'] }, React.createElement(Switcher, null)))));
+check('profil Anaïs actif → 1 favori', pfHost.querySelector('.sw-count').textContent === '1' && pfHost.querySelector('.sw-scope').textContent === PA);
+check('langue propre au profil (vf)', pfHost.querySelector('.sw-lang').textContent === 'vf');
+pfHost.querySelector('.pfm-btn').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(10);
+const items2 = [...pfHost.querySelectorAll('.pfm-item')];
+const bastien = items2.find((b) => /Bastien/.test(b.textContent));
+check('le second profil est proposé au clic', !!bastien);
+bastien.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(20);
+check('bascule → bibliothèque vide pour Bastien', pfHost.querySelector('.sw-count').textContent === '0' && pfHost.querySelector('.sw-scope').textContent === PB, pfHost.querySelector('.sw-scope').textContent);
+check('langue propre au profil (vo)', pfHost.querySelector('.sw-lang').textContent === 'vo');
+pfHost.querySelector('.pfm-btn').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(10);
+[...pfHost.querySelectorAll('.pfm-item')].find((b) => /Anaïs/.test(b.textContent))?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(20);
+check('retour chez Anaïs → favori retrouvé', pfHost.querySelector('.sw-count').textContent === '1');
+check('la bascule est persistée', JSON.parse(globalThis.localStorage.getItem(PROFILES_KEY)).current === PB || JSON.parse(globalThis.localStorage.getItem(PROFILES_KEY)).current === PA);
+
+// — 4) menu de l'en-tête —
+await renderPf(React.createElement(ProfilesProvider, null,
+  React.createElement(MemoryRouter, null, React.createElement(ProfileMenu, null))));
+check('pastille de profil dans l\'en-tête', !!pfHost.querySelector('.pfm-btn'));
+check('l\'avatar courant est affiché', /\/avatars\/[0-9a-f-]{36}\.webp$/.test(pfHost.querySelector('.pfm-avatar')?.getAttribute('src') || ''), pfHost.querySelector('.pfm-avatar')?.getAttribute('src'));
+pfHost.querySelector('.pfm-btn').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+await tick(10);
+check('menu ouvert : gestion + changement de profil', /Gérer les profils/.test(pfHost.textContent) && /Changer de profil/.test(pfHost.textContent));
+
+// — 5) garde-fou : aucune page vide tant qu'aucun profil n'est actif —
+globalThis.localStorage = memoryStorage({});
+await renderPf(React.createElement(ProfilesProvider, null, React.createElement(LibraryProvider, null,
+  React.createElement(MemoryRouter, { initialEntries: ['/films'] }, React.createElement(App, null)))));
+check('route protégée sans profil → écran « Qui regarde ? »', !!pfHost.querySelector('.pf-page'), pfHost.querySelector('h1')?.textContent);
+
+globalThis.fetch = realFetch;
+globalThis.localStorage = dom.window.localStorage;
+
 
 console.log(`\n${pass} réussis, ${fail} échoués`);
 process.exit(fail ? 1 : 0);

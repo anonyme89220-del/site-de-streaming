@@ -10,6 +10,7 @@ import Sagas from './pages/Sagas';
 import Search from './pages/Search';
 import MyList from './pages/MyList';
 import NotFound from './pages/NotFound';
+import Profiles from './pages/Profiles';
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/sagas" element={<Sagas />} />
         <Route path="/recherche" element={<Search />} />
         <Route path="/ma-liste" element={<MyList />} />
+        <Route path="/profils" element={<Profiles />} />
         <Route path="/title/:type/:id" element={<Detail />} />
         <Route path="/watch/:type/:id" element={<Watch />} />
         <Route path="*" element={<NotFound />} />

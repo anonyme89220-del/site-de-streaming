@@ -1,5 +1,13 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { GUEST_ID, useProfiles } from './ProfilesContext';
 
+/**
+ * Bibliothèque (favoris, chaînes suivies, reprise de lecture, langue).
+ *
+ * v2 : les données sont rangées PAR PROFIL (`byProfile`), ce qui permet à chaque
+ * profil d'avoir sa propre liste. Le stockage v1 (données au niveau racine) est
+ * migré vers le profil invité à la première lecture.
+ */
 const LibraryContext = createContext(null);
 const KEY = 'orion.library.v1';
 
@@ -10,44 +18,79 @@ const initial = {
   lang: 'vf',
 };
 
+function normalizeSlice(raw) {
+  if (!raw || typeof raw !== 'object') return initial;
+  return {
+    favorites: Array.isArray(raw.favorites) ? raw.favorites : [],
+    favChannels: Array.isArray(raw.favChannels) ? raw.favChannels : [],
+    progress: Array.isArray(raw.progress) ? raw.progress : [],
+    lang: raw.lang === 'vo' ? 'vo' : 'vf',
+  };
+}
+
 function read() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return initial;
-    return { ...initial, ...JSON.parse(raw) };
+    if (!raw) return { v: 2, byProfile: {} };
+    const parsed = JSON.parse(raw);
+    // Format v2 déjà en place
+    if (parsed && parsed.v === 2 && parsed.byProfile) {
+      const byProfile = {};
+      for (const [id, slice] of Object.entries(parsed.byProfile)) byProfile[id] = normalizeSlice(slice);
+      return { v: 2, byProfile };
+    }
+    // Format v1 : données au racine → on les bascule sur le profil invité
+    const legacy = normalizeSlice(parsed);
+    const hasData = legacy.favorites.length || legacy.favChannels.length || legacy.progress.length;
+    return { v: 2, byProfile: hasData ? { [GUEST_ID]: legacy } : {} };
   } catch {
-    return initial;
+    return { v: 2, byProfile: {} };
   }
 }
 
 export function LibraryProvider({ children }) {
-  const [state, setState] = useState(read);
+  const { libraryId } = useProfiles();
+  const [store, setStore] = useState(read);
 
+  // Écrire dans le storage : effet séparé pour ne pas bloquer les rendus.
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(state));
+      localStorage.setItem(KEY, JSON.stringify(store));
     } catch {
       /* stockage indisponible */
     }
-  }, [state]);
+  }, [store]);
+
+  const slice = store.byProfile[libraryId] || initial;
+
+  // Mutation d'une tranche de profil. Tous les hooks sont appelés avant tout
+  // retour conditionnel (règle des Hooks) — sinon l'arbre React est démonté.
+  const patch = useCallback(
+    (fn) =>
+      setStore((s) => ({
+      v: 2,
+        byProfile: { ...s.byProfile, [libraryId]: fn(normalizeSlice(s.byProfile[libraryId])) },
+      })),
+    [libraryId]
+  );
 
   const value = useMemo(() => ({
-    ...state,
-    isFavorite: (type, id) => state.favorites.some((f) => f.type === type && f.id === id),
+    ...slice,
+    profileId: libraryId,
+    isFavorite: (type, id) => slice.favorites.some((f) => f.type === type && f.id === id),
     toggleFavorite: (item, type) =>
-      setState((s) => {
-        const id = item.id;
-        const exists = s.favorites.some((f) => f.type === type && f.id === id);
+      patch((s) => {
+        const exists = s.favorites.some((f) => f.type === type && f.id === item.id);
         return {
           ...s,
           favorites: exists
-            ? s.favorites.filter((f) => !(f.type === type && f.id === id))
-            : [{ id, type, title: item.title || item.name, poster_path: item.poster_path, vote_average: item.vote_average, release_date: item.release_date || item.first_air_date }, ...s.favorites],
+            ? s.favorites.filter((f) => !(f.type === type && f.id === item.id))
+            : [{ id: item.id, type, title: item.title || item.name, poster_path: item.poster_path, vote_average: item.vote_average, release_date: item.release_date || item.first_air_date }, ...s.favorites],
         };
       }),
-    isChannelFav: (slug) => state.favChannels.some((c) => c.slug === slug),
+    isChannelFav: (slug) => slice.favChannels.some((c) => c.slug === slug),
     toggleChannel: (channel) =>
-      setState((s) => {
+      patch((s) => {
         const exists = s.favChannels.some((c) => c.slug === channel.slug);
         return {
           ...s,
@@ -56,17 +99,17 @@ export function LibraryProvider({ children }) {
             : [{ slug: channel.slug, name: channel.name, category: channel.category, country: channel.country }, ...s.favChannels],
         };
       }),
-    setLang: (lang) => setState((s) => ({ ...s, lang })),
+    setLang: (lang) => patch((s) => ({ ...s, lang: lang === 'vo' ? 'vo' : 'vf' })),
     saveProgress: (entry) =>
-      setState((s) => {
+      patch((s) => {
         const key = (x) => `${x.type}-${x.id}-${x.season || 0}-${x.episode || 0}`;
         const rest = s.progress.filter((p) => key(p) !== key(entry));
         return { ...s, progress: [{ ...entry, updatedAt: Date.now() }, ...rest].slice(0, 24) };
       }),
     removeProgress: (type, id) =>
-      setState((s) => ({ ...s, progress: s.progress.filter((p) => !(p.type === type && p.id === id)) })),
-    clearLibrary: () => setState(initial),
-  }), [state]);
+      patch((s) => ({ ...s, progress: s.progress.filter((p) => !(p.type === type && p.id === id)) })),
+    clearLibrary: () => patch(() => initial),
+  }), [slice, libraryId, patch]);
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;
 }

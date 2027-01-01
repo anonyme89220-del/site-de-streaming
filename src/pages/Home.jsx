@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame, Clock, Film, Tv, Sparkles, Clapperboard, RefreshCw } from 'lucide-react';
+import { Flame, Film, Tv, Sparkles, Clapperboard, RefreshCw } from 'lucide-react';
 import Hero from '../components/Hero';
 import MediaRow from '../components/MediaRow';
 import ChannelRail from '../components/ChannelRail';
