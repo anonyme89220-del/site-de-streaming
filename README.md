@@ -40,8 +40,16 @@ npm run dev          # http://localhost:5173
 npm run build        # production → dist/
 npm run preview      # sert le build
 npm run smoke        # rend les 11 routes (React 18 SSR) et vérifie qu'aucune ne plante
-npm run check        # build + smoke
+npm run test:ui      # jsdom : gestes des rails (glisser, molette, clavier), logos, thèmes
+npm run test:app     # jsdom : monte l'app complète avec un faux backend et vérifie l'écran
+npm run check        # build + smoke + test:ui + test:app
+node scripts/live-bundle.mjs [url] [route]
+                     # exécute le bundle RÉELLEMENT publié (réseau réel) dans jsdom
 ```
+
+> Le SSR ne suffit pas : `useEffect` n'y tourne pas, donc l'état « données reçues »
+> n'est jamais rendu — c'est ce trou qui a laissé passer un écran noir en production.
+> `test:app` et `live-bundle.mjs` couvrent ce chemin.
 
 ## 🔧 Configuration
 
