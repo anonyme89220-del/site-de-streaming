@@ -103,8 +103,12 @@ if (ROUTE.startsWith('tv/watch')) {
 const gate = !!window.document.querySelector('.pf-page');
 const avatars = [...window.document.querySelectorAll('.pf-avatar img, .pfm-avatar')].map((i) => i.getAttribute('src'));
 console.log('URL après restaur.    :', window.location.pathname + (window.location.search || ''));
-const nav = [...window.document.querySelectorAll('a.nav-link')].map((a) => a.getAttribute('href'));
-console.log('liens de navigation   :', nav.slice(0, 4).join(' ') || '(aucun)');
+const nav = [...window.document.querySelectorAll('.pill')].map((a) => a.getAttribute('href'));
+console.log('bulles de navigation  :', nav.slice(0, 4).join(' ') || '(aucune)');
+const dock = [...window.document.querySelectorAll('.dock-item')].map((a) => a.getAttribute('href'));
+console.log('dock du bas           :', dock.join(' ') || '(aucun)');
+console.log('écrans d’extraits     :', window.document.querySelectorAll('.clip-slide').length,
+  '· iframes montées :', window.document.querySelectorAll('.clip-player iframe').length);
 console.log('écran « Qui regarde ? » :', gate ? 'OUI' : 'non');
 if (gate) console.log('pastille de création    :', window.document.querySelectorAll('.pf-card-add').length);
 if (avatars.length) console.log('avatars Netflix servis  :', avatars[0], `(${avatars.length} <img>)`);
@@ -120,10 +124,15 @@ const ok = process.env.ORION_NO_PROFILE
   ? len > 8000 && !!iframe && !!watchTitle && !crash && errors.length === 0
   : ROUTE === 'tv'
     ? len > 8000 && tiles > 0 && !crash && errors.length === 0
-    : ROUTE
-      ? len > 8000 && (cards > 0 || tiles > 0) && !crash && errors.length === 0
+    : ROUTE === 'extraits'
+      ? window.document.querySelectorAll('.clip-slide').length >= 5 && !crash && errors.length === 0
+      : ROUTE
+        ? len > 8000 && (cards > 0 || tiles > 0) && !crash && errors.length === 0
       : len > 20000 && cards > 20 && tiles > 0 && !crash && errors.length === 0;
 // « à la une » : les cinq titres demandés doivent ouvrir le carrousel
+if (!ROUTE && nav.length && !nav.every((h) => h.startsWith('/site-de-streaming/'))) {
+  console.log('⚠ liens de navigation sans préfixe /site-de-streaming/');
+}
 if (!ROUTE && !process.env.ORION_NO_PROFILE) {
   const wanted = ['La Cage', 'Harry Potter', 'Dune', 'Avengers', 'Spider-Man'];
   const head = une.slice(0, 5).join(' | ');
