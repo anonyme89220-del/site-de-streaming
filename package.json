@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0",
+    "preview": "npm run build && node scripts/preview-server.mjs 4173",
     "smoke": "esbuild scripts/smoke.jsx --bundle --platform=node --format=cjs --jsx=automatic --packages=external --outfile=.test/smoke.run.cjs --log-level=error && node .test/smoke.run.cjs",
     "check": "npm run lint && npm run build && npm run hooks && npm run smoke && npm run test:ui && npm run test:app && npm run boot",
     "lint": "eslint src",
@@ -15,7 +15,9 @@
     "test:ui": "esbuild scripts/test-targets.jsx --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/targets.mjs --log-level=error && node scripts/interact.mjs",
     "test:app": "esbuild scripts/test-targets.jsx --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/targets.mjs --log-level=error && node scripts/app-mount.mjs",
     "boot": "esbuild scripts/test-targets.jsx --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/targets.mjs --log-level=error && node scripts/boot-all.mjs",
-    "test:live": "esbuild scripts/live-render.mjs --bundle --platform=node --format=esm --jsx=automatic --loader:.css=empty --packages=external --outfile=.test/live-render.mjs --log-level=error && node .test/live-render.mjs"
+    "test:live": "esbuild scripts/live-render.mjs --bundle --platform=node --format=esm --jsx=automatic --loader:.css=empty --packages=external --outfile=.test/live-render.mjs --log-level=error && node .test/live-render.mjs",
+    "shot": "node scripts/shot.mjs",
+    "check:live": "node scripts/verify-live.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
