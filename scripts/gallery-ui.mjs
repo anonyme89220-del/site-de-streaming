@@ -108,56 +108,64 @@ check('« Vider la file » vide bien la file', (await page.locator('.gal-log div
 check('la carte de place demande le jeton avant de mentir', /Saisissez le jeton/.test((await page.locator('.gal-card').first().textContent()) || ''));
 
 console.log('\n【 Utiliser une image publiée comme avatar de profil 】');
-await page.goto(new URL('profils', BASE).href, { waitUntil: 'domcontentloaded' });
-await page.waitForSelector('.pf-card-add', { timeout: 30000 });
-await page.locator('.pf-card-add').click();
-await page.waitForSelector('#pf-name', { timeout: 15000 });
-await page.fill('#pf-name', 'Galerie');
-await page.locator('.pf-avatar-btn').click();
-await page.waitForSelector('.av-overlay .av-src', { timeout: 15000 });
+// Contexte neuf : addInitScript du contexte principal réécrirait le localStorage
+// à chaque navigation et ferait passer une persistance réelle pour un échec.
+const ctxAv = await browser.newContext({ viewport: { width: 1568, height: 860 } });
+await ctxAv.addInitScript(() => {
+  sessionStorage.setItem('orion.splash.seen', '1');
+  sessionStorage.setItem('orion.gate.seen', '1');
+});
+const pageAv = await ctxAv.newPage();
+pageAv.on('pageerror', (e) => errors.push(String(e)));
+await pageAv.goto(new URL('profils', BASE).href, { waitUntil: 'domcontentloaded' });
+await pageAv.waitForSelector('.pf-card-add', { timeout: 30000 });
+await pageAv.locator('.pf-card-add').click();
+await pageAv.waitForSelector('#pf-name', { timeout: 15000 });
+await pageAv.fill('#pf-name', 'Galerie');
+await pageAv.locator('.pf-avatar-btn').click();
+await pageAv.waitForSelector('.av-overlay .av-src', { timeout: 15000 });
 
-const onglet = page.locator('.av-src', { hasText: 'Mes images publiées' });
+const onglet = pageAv.locator('.av-src', { hasText: 'Mes images publiées' });
 check('le sélecteur propose « Mes images publiées »', await onglet.count() === 1);
 const urlManifeste = new URL('data/gallery.json', BASE).href;
-const total = await page.evaluate(async (u) => (await (await fetch(u, { cache: 'no-store' })).json()).count, urlManifeste);
+const total = await pageAv.evaluate(async (u) => (await (await fetch(u, { cache: 'no-store' })).json()).count, urlManifeste);
 const nbOnglet = Number(((await onglet.textContent()) || '').replace(/\D+/g, ''));
 check('l’onglet annonce le nombre d’images publiées', nbOnglet === total, `${nbOnglet} vs ${total}`);
 
 await onglet.click();
-await page.waitForSelector(total > 0 ? '.av-tile' : '.av-none', { timeout: 20000 });
-const tuiles = await page.locator('.av-tile').count();
+await pageAv.waitForSelector(total > 0 ? '.av-tile' : '.av-none', { timeout: 20000 });
+const tuiles = await pageAv.locator('.av-tile').count();
 check('les images publiées s’affichent comme avatars', total === 0 || tuiles > 0,
   total === 0 ? 'manifeste local vide : rien à proposer, normal' : `${tuiles} tuile(s)`);
 if (total > 0) {
   check('la première page couvre bien 240 images', tuiles >= Math.min(total, 240), `${tuiles} vs ${total}`);
   if (total > 240) {
-    await page.locator('.av-more').click();
-    await page.waitForTimeout(600);
-    const plusDeTuiles = await page.locator('.av-tile').count();
+    await pageAv.locator('.av-more').click();
+    await pageAv.waitForTimeout(600);
+    const plusDeTuiles = await pageAv.locator('.av-tile').count();
     check('« Afficher plus » atteint la suite du catalogue', plusDeTuiles >= Math.min(total, 480), `${plusDeTuiles} tuiles`);
   }
-  await page.waitForFunction(() => {
+  await pageAv.waitForFunction(() => {
     const imgs = [...document.querySelectorAll('.av-tile img')];
     return imgs.some((e) => e.complete && e.naturalWidth > 0);
   }, null, { timeout: 20000 });
-  const chargees = await page.locator('.av-tile img').evaluateAll((els) => els.filter((e) => e.complete && e.naturalWidth > 0).length);
+  const chargees = await pageAv.locator('.av-tile img').evaluateAll((els) => els.filter((e) => e.complete && e.naturalWidth > 0).length);
   check('les fichiers du dépôt s’affichent réellement en avatar', chargees > 0, `${chargees}/${tuiles}`);
 
-  await page.locator('.av-tile').first().click();
-  await page.locator('.av-overlay [aria-label="Fermer le sélecteur"]').click();
-  await page.waitForTimeout(500);
-  const srcChoix = await page.locator('.pf-avatar-btn img').getAttribute('src');
+  await pageAv.locator('.av-tile').first().click();
+  await pageAv.locator('.av-overlay [aria-label="Fermer le sélecteur"]').click();
+  await pageAv.waitForTimeout(500);
+  const srcChoix = await pageAv.locator('.pf-avatar-btn img').getAttribute('src');
   check('l’avatar choisi pointe sur le fichier publié', /images\//.test(srcChoix || ''), String(srcChoix));
 
-  await page.getByRole('button', { name: /Terminé/ }).click();
-  await page.waitForTimeout(900);
-  await page.goto(new URL('profils', BASE).href, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.pf-grid .pf-avatar img', { timeout: 15000 });
-  const srcFinal = await page.locator('.pf-grid .pf-avatar img').evaluateAll((els) => els.map((e) => e.getAttribute('src')));
+  await pageAv.getByRole('button', { name: /Terminé/ }).click();
+  await pageAv.waitForTimeout(900);
+  await pageAv.goto(new URL('profils', BASE).href, { waitUntil: 'domcontentloaded' });
+  await pageAv.waitForSelector('.pf-grid .pf-avatar img', { timeout: 15000 });
+  const srcFinal = await pageAv.locator('.pf-grid .pf-avatar img').evaluateAll((els) => els.map((e) => e.getAttribute('src')));
   check('l’image survit à l’enregistrement et au rechargement', srcFinal.some((u) => /images\//.test(u || '')), JSON.stringify(srcFinal));
 }
-// Le profil de test ne doit pas rester dans le navigateur.
-await page.evaluate(() => window.localStorage.removeItem('orion.profiles.v1'));
+await ctxAv.close();
 
 console.log('\n【 Page publique 】');
 await page.goto(new URL('galerie', BASE).href, { waitUntil: 'domcontentloaded' });
