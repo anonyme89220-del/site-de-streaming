@@ -22,7 +22,8 @@
     "audit:ui:all": "for s in \"1568 787\" \"1366 768\" \"1920 1080\" \"1280 720\" \"2560 1440\" \"390 844\"; do set -- $s; node scripts/audit-ui.mjs \"${AUDIT_BASE:-http://127.0.0.1:4173/}\" $1 $2 || exit 1; done",
     "test:gallery": "node scripts/test-gallery.mjs",
     "test:galerie:ui": "node scripts/gallery-ui.mjs",
-    "test:galerie:cache": "node scripts/test-gallery-offline.mjs"
+    "test:galerie:cache": "node scripts/test-gallery-offline.mjs",
+    "test:galerie:publier": "GH_TOKEN=$GH_TOKEN node scripts/gallery-publish.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",

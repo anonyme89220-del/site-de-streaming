@@ -43,9 +43,15 @@ const base = await (await api('/git/ref/heads/gh-pages')).json();
 await api(`/git/refs/heads/${BRANCH}`, { method: 'DELETE' }); // résidu d'une partie précédente
 const created = await api('/git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${BRANCH}`, sha: base.object.sha }) });
 check('branche de test créée', created.status === 201, `HTTP ${created.status}`);
-const baseline = ((await (await api(`/git/trees/${BRANCH}?recursive=1`)).json()).tree || [])
-  .filter((x) => x.path.startsWith('images/')).length;
-console.log(`     branche de test créée depuis gh-pages : ${baseline} image(s) déjà présente(s)`);
+const baseTree = (await (await api(`/git/trees/${BRANCH}?recursive=1`)).json()).tree || [];
+const baseline = baseTree.filter((x) => x.path.startsWith('images/')).length;
+// La branche part de la branche servie : le manifeste hérité compte déjà ce que le
+// site publie. On compare à cette ligne de base, sinon le test compte faux.
+const baseMan = baseTree.find((x) => x.path === 'data/gallery.json');
+const baseCount = baseMan
+  ? JSON.parse(Buffer.from((await (await api('/contents/data/gallery.json?ref=gh-pages')).json()).content, 'base64').toString()).count || 0
+  : 0;
+console.log(`     branche de test créée depuis gh-pages : ${baseline} image(s), ${baseCount} entrée(s) de manifeste déjà présentes`);
 
 // Deux vignettes par passe, fabriquées à la volée.
 const dir = '/tmp/gallery-publish-fixtures';
@@ -121,7 +127,7 @@ const imgs = (tree.tree || []).filter((x) => x.path.startsWith('images/'));
 const man = (tree.tree || []).find((x) => x.path === 'data/gallery.json');
 check('les quatre images sont dans le dépôt', imgs.length === baseline + 4, `${imgs.length} image(s), attendu ${baseline + 4}`);
 const manifest = man ? JSON.parse(Buffer.from((await (await api(`/contents/data/gallery.json?ref=${BRANCH}`)).json()).content, 'base64').toString()) : null;
-check('le manifeste compte les quatre entrées des deux passes', manifest && manifest.count === 4, JSON.stringify(manifest && { count: manifest.count, items: manifest.items.map((i) => i.file) }));
+check('le manifeste reprend l’hérité et ajoute les quatre entrées', manifest && manifest.count === baseCount + 4, `attendu ${baseCount + 4}, lu ${manifest && manifest.count}`);
 
 await api(`/git/refs/heads/${BRANCH}`, { method: 'DELETE' });
 const served = await (await api('/git/ref/heads/gh-pages')).json();
