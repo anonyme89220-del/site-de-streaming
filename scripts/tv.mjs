@@ -53,6 +53,38 @@ console.log('【 Le mode télé s\'active tout seul sans pointeur fin 】');
   await ctx.close();
 }
 
+console.log('\n【 Boîtier qui vient de démarrer : rien n’a le focus 】');
+{
+  // Cas réel : la box s’allume, la page se charge, personne n'a cliqué. Avant la
+  // correction, la première flèche levait une exception et la télécommande
+  // ne faisait absolument rien.
+  const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 } });
+  await amorcer(ctx);
+  const p = await ctx.newPage();
+  const erreurs = [];
+  p.on('pageerror', (e) => erreurs.push(String(e).split('\n')[0]));
+  await p.goto(new URL('?tv=1', BASE).href, { waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('.media-card a', { timeout: 40000 });
+  await p.waitForTimeout(1500);
+  check('au chargement, rien n’a le focus', await p.evaluate(() => document.activeElement === document.body));
+  await p.keyboard.press('ArrowDown');
+  await p.waitForTimeout(300);
+  const f1 = await focale(p);
+  check('la première flèche attrape tout de même un élément', f1.tag !== 'BODY', `focus sur ${f1.tag}.${f1.cls.slice(0, 24)}`);
+  await p.keyboard.press('ArrowRight');
+  await p.waitForTimeout(300);
+  const f2 = await focale(p);
+  check('la seconde avance encore', f2.tag !== 'BODY' && (f2.x !== f1.x || f2.y !== f1.y), `${f1.x},${f1.y} → ${f2.x},${f2.y}`);
+  // En haut de page, une flèche vers le haut doit rester sans effet (la page défiler).
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.waitForTimeout(300);
+  await p.keyboard.press('ArrowUp');
+  await p.waitForTimeout(300);
+  check('bord de page atteint, la flèche rend la main à la page', await p.evaluate(() => document.activeElement !== null));
+  check('aucune exception pendant l’amorce', erreurs.length === 0, erreurs.join(' | '));
+  await ctx.close();
+}
+
 console.log('\n【 Les flèches déplacent le focus (mode télécommande forcé) 】');
 {
   const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 } });

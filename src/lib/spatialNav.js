@@ -40,22 +40,37 @@ const horsEcran = (r) => {
   return dedans ? 0 : 250000;
 };
 
+/**
+ * Où part la recherche quand RIEN n'a le focus : allumer une box et appuyer sur
+ * une flèche doit déjà faire quelque chose. On place l'origine sur le bord que
+ * la touche donne comme « derrière » — ainsi une flèche vers le haut, alors que
+ * le focus est perdu, attrape le contenu visible tout en bas plutôt que rien.
+ */
+function origineDeSecours(direction) {
+  const v = { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
+  if (direction === 'ArrowUp') { v.top = v.bottom = window.innerHeight; }
+  if (direction === 'ArrowLeft') { v.left = v.right = window.innerWidth; }
+  return v;
+}
+
 function trouverCible(direction, depuis) {
   const [axe, sens] = AXES[direction];
-  const d = depuis.getBoundingClientRect();
+  // `depuis` peut être absent (focus sur <body>) : on navigue depuis un point vide.
+  const reel = depuis && depuis.nodeType === 1 ? depuis : null;
+  const d = reel ? reel.getBoundingClientRect() : origineDeSecours(direction);
   const cx = d.left + d.width / 2;
   const cy = d.top + d.height / 2;
   let meilleure = null;
   let scoreMini = Infinity;
   // Les boutons secondaires d'une même carte (« ajouter à ma liste ») ne sont pas
   // une destination à la télécommande : ils voleraient la place au contenu suivant.
-  const groupe = depuis.closest ? depuis.closest('[class$="-card"], .media-card, .resume-card') : null;
+  const groupe = reel && reel.closest ? reel.closest('[class$="-card"], .media-card, .resume-card') : null;
 
   for (const el of document.querySelectorAll(SELECTEUR)) {
-    if (el === depuis) continue;
+    if (el === reel) continue;
     // Jamais un ancêtre (le conteneur défilant d'une rangée, par exemple) ni un
     // enfant : sur une télé, la flèche doit passer d'un contenu au suivant.
-    if (el.contains(depuis) || depuis.contains(el)) continue;
+    if (reel && (el.contains(reel) || reel.contains(el))) continue;
     if (groupe && groupe.contains(el)) continue;
     const r = el.getBoundingClientRect();
     if (!taille(r)) continue;
@@ -67,7 +82,7 @@ function trouverCible(direction, depuis) {
     const avance = axe === 'x' ? (ex - cx) * sens : (ey - cy) * sens;
     if (avance <= 2) continue;
     const ecart = axe === 'x' ? Math.abs(ey - cy) : Math.abs(ex - cx);
-    const limite = axe === 'x' ? Math.max(r.height, d.height) : Math.max(r.width, d.width);
+    const limite = axe === 'x' ? Math.max(r.height, d.height, 120) : Math.max(r.width, d.width, 120);
     if (ecart > limite) continue;
     // On se déplace entre éléments de taille comparable : une pastille de 32 px
     // ne doit pas voler la place à l'affiche de 185 px qui est droit devant.
@@ -110,7 +125,7 @@ export function installerNavigationTv() {
       racine.classList.add('is-tv');
     }
     const depuis = document.activeElement;
-    const suivante = trouverCible(e.key, depuis && depuis !== document.body ? depuis : { getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 }) });
+    const suivante = trouverCible(e.key, depuis && depuis !== document.body && depuis !== racine ? depuis : null);
     if (!suivante) return;   // en bout de course : on laisse la page défiler
     e.preventDefault();
     try { suivante.focus({ preventScroll: true }); } catch { suivante.focus(); }
