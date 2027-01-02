@@ -2,11 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Play, Info, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { img, backdrop, titleOf, yearOf, ratingOf, runtimeOf, genreNames } from '../lib/tmdb';
+import { liaisonLente } from '../lib/decor';
 
-/* L'image de fond est le plus grand élément de la page : c'est elle qui décide
-   du temps d'affichage sur une liaison lente. Trois résolutions, et le
-   navigateur prend celle de l'écran — un téléphone ne télécharge plus 1920 px. */
-const FONDS = ['w780', 'w1280', 'w1920'];
+/* L'image de fond EST le plus grand élément de la page : sur une liaison
+   encombrée, c'est elle qui décide du temps d'affichage. Sur un réseau normal on
+   laisse le navigateur choisir entre 1280 et 1920 px ; sur une liaison lente ou
+   en mode économie de données, on ne propose même pas le grand : un écran de
+   télé à 3 Mbit/s télécharge 780 px en un tiers du temps, et à trois mètres la
+   différence ne se voit pas. */
+const FONDS_NORMAL = ['w1280', 'w1920'];
+const FONDS_ECONOMIE = ['w780'];
 
 const DURATION = 8500;
 
@@ -46,7 +51,10 @@ export default function Hero({ slides = [], genres = [] }) {
 
   const type = slide.media_type === 'tv' ? 'tv' : 'movie';
   const title = titleOf(slide);
-  const bg = backdrop(slide.backdrop_path, 'w1920');
+  // Sur une liaison encombrée, on ne propose même pas le grand fond : à trois
+  // mètres, 780 px suffisent et l'écran met un tiers du temps à s'afficher.
+  const fonds = liaisonLente() ? FONDS_ECONOMIE : FONDS_NORMAL;
+  const bg = backdrop(slide.backdrop_path, fonds[0]);
   const poster = img(slide.poster_path, 'w342');
   const rating = ratingOf(slide);
   const year = yearOf(slide);
@@ -72,10 +80,8 @@ export default function Hero({ slides = [], genres = [] }) {
           <img
             className="hero-bg"
             src={bg}
-            srcSet={FONDS.map((t) => `${backdrop(slide.backdrop_path, t)} ${t.slice(1)}w`).join(', ')}
-            /* Taille annoncée plafonnée : derrière le voile, w1280 suffit, et c'est
-               ~140 Ko de moins sur une liaison lente. */
-            sizes="min(100vw, 1280px)"
+            srcSet={fonds.map((t) => `${backdrop(slide.backdrop_path, t)} ${t.slice(1)}w`).join(', ')}
+            sizes="100vw"
             alt=""
             aria-hidden="true"
             decoding="async"

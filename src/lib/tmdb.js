@@ -1,3 +1,5 @@
+import { liaisonLente } from './decor';
+
 import { TMDB_API_KEY, TMDB_BASE, TMDB_IMG, DEFAULT_LANG, WATCH_REGION } from '../config';
 
 let genreCache = null;
@@ -47,16 +49,33 @@ export async function tmdb(path, params = {}, signal) {
   return promesse;
 }
 
-export const img = (path, size = 'w500') =>
-  path ? `${TMDB_IMG}/${size}${path}` : null;
+/**
+ * Ce qu'on sert réellement quand la liaison est étroite. Le navigateur choisit
+ * dans le `srcset` selon la densité de l'écran : proposer w342 à une 4G de salon,
+ * c'est lui faire télécharger 340 Ko pour une vignette de 170 px. On descend
+ * donc d'un cran, sans jamais passer sous w92 (en dessous, l'affiche devient
+ * bouillie sur un écran de télé).
+ */
+const DEGRADE = { w92: 'w92', w154: 'w92', w185: 'w92', w342: 'w154', w500: 'w185', w780: 'w342' };
+
+export const img = (path, size = 'w500') => {
+  if (!path) return null;
+  const choisie = liaisonLente() ? (DEGRADE[size] || size) : size;
+  return `${TMDB_IMG}/${choisie}${path}`;
+};
 
 /**
  * Jeu de résolutions TMDB pour une affiche. Les cartes font ~170 px de large :
  * sans `srcset`, chacune téléchargeait sa w342, soit le double de pixels utiles
  * sur un téléphone. Le navigateur choisit la variante qui colle à l'écran.
  */
-export const imgSrcset = (path, tailles = ['w185', 'w342']) =>
-  path ? tailles.map((t) => `${TMDB_IMG}/${t}${path} ${t.slice(1)}w`).join(', ') : null;
+export const imgSrcset = (path, tailles = ['w185', 'w342']) => {
+  if (!path) return null;
+  const offertes = liaisonLente()
+    ? [...new Set(tailles.map((t) => DEGRADE[t] || t))]   // même cran deux fois : une seule entrée
+    : tailles;
+  return offertes.map((t) => `${TMDB_IMG}/${t}${path} ${t.slice(1)}w`).join(', ');
+};
 
 export const backdrop = (path, size = 'w1280') =>
   path ? `${TMDB_IMG}/${size}${path}` : null;

@@ -29,7 +29,8 @@
     "test:tv": "node scripts/tv.mjs",
     "perf": "node scripts/perf.mjs",
     "shots:charte": "node scripts/design-shots.mjs",
-    "test:decor": "node scripts/decor.mjs"
+    "test:decor": "node scripts/decor.mjs",
+    "perf:lcp": "node scripts/lcp.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
