@@ -34,7 +34,9 @@
     "test:raccord": "node scripts/raccord.mjs",
     "test:routes": "node scripts/routes.mjs",
     "paquet": "node scripts/paqueter.mjs",
-    "test:domaine": "node scripts/domaine.mjs"
+    "test:domaine": "node scripts/domaine.mjs",
+    "teaser": "node scripts/teaser.mjs",
+    "teaser:montage": "node scripts/teaser-montage.mjs --voix sortie/teaser"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",

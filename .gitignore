@@ -19,3 +19,6 @@ captures/
 
 # Copie téléchargeable produite par npm run paquet (contient les images publiées).
 sortie/
+
+# bandes tournees pour la video d annonce (lourdes, jamais commitees)
+capture/
