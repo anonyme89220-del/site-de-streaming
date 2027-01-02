@@ -171,7 +171,7 @@ orion-stream/
 toute seule : `scripts/site.mjs` déduit `OWNER`/`REPO` du dépôt distant `origin`, et le
 site publié déduit le compte depuis l'URL du navigateur. **Renommer le compte GitHub ne
 donc rien casser ici** — il suffit de rebuilder.
-Adresse actuelle : https://anonyme89220-del.github.io/site-de-streaming/ .
+Adresse actuelle : https://orion-stream-tv.github.io/site-de-streaming/ .
 
 Renommer le compte (à faire dans github.com → Settings → Account → *Change username*) :
 

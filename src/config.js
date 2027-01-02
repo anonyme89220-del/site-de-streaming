@@ -120,7 +120,7 @@ export const SAGAS = [
  * personnel, l'URL ne dit rien : on retombe sur les valeurs ci-dessous, à mettre
  * à jour en même temps que le réglage Pages.
  */
-const COMTE_PAR_DEFAUT = 'anonyme89220-del';
+const COMTE_PAR_DEFAUT = 'orion-stream-tv';
 const DEPOT_PAR_DEFAUT = 'site-de-streaming';
 
 const heberge = () => {

@@ -193,7 +193,7 @@ if [ -z "$CNAME" ] && [ -f "$KEEP/CNAME" ]; then
 fi
 
 # Lien canonique : sans lui, le site est accessible sous deux adresses (le nom
-# acheté et anonyme89220-del.github.io/site-de-streaming) et les partageurs
+# acheté et le compte.github.io/nom-du-depot) et les partageurs
 # partagent l'une ou l'autre au hasard. On écrit la bonne dans le HTML publié.
 if [ -n "$CNAME" ] && [ -f "$WORK/pages/index.html" ]; then
   python3 - "$WORK/pages/index.html" "$CNAME" <<'PY'

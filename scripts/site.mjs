@@ -23,7 +23,7 @@ const depuisRemote = () => {
 
 const distant = depuisRemote() || {};
 
-export const OWNER = process.env.ORION_OWNER || distant.owner || 'anonyme89220-del';
+export const OWNER = process.env.ORION_OWNER || distant.owner || 'orion-stream-tv';
 export const REPO = process.env.ORION_REPO || distant.repo || 'site-de-streaming';
 export const PAGES_HOST = `${OWNER}.github.io`;
 /** Adresse publique du site, avec l'adresse racine de Pages (sous-dossier inclus). */

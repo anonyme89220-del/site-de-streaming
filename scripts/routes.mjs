@@ -87,8 +87,9 @@ console.log('\n【 Le compte GitHub n\'est plus recopié à la main 】');
   // renommage de compte ne casse pas la page /maj-galerie.
   const cas = [
     ['orion-stream-tv.github.io', '/site-de-streaming/maj-galerie', 'orion-stream-tv', 'site-de-streaming'],
-    ['anonyme89220-del.github.io', '/site-de-streaming/', 'anonyme89220-del', 'site-de-streaming'],
-    ['orion-stream.tv', '/', 'anonyme89220-del', 'site-de-streaming'],       // domaine perso → repli
+    // Un autre compte, un autre dépôt : l'URL décide, rien n'est gravé.
+    ['un-autre-compte.github.io', '/autre-depot/films', 'un-autre-compte', 'autre-depot'],
+    ['orion-stream.tv', '/', 'orion-stream-tv', 'site-de-streaming'],        // domaine perso → repli
   ];
   for (const [hote, chemin, proprietaire, depot] of cas) {
     globalThis.window = { location: { hostname: hote, pathname: chemin } };

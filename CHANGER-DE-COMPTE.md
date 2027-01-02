@@ -1,7 +1,7 @@
 # Passer le site à l'adresse `orion-stream-tv`
 
 **Nouvelle adresse visée :** `https://orion-stream-tv.github.io/site-de-streaming/`
-**Adresse actuelle :** `https://anonyme89220-del.github.io/site-de-streaming/`
+**Adresse actuelle :** `https://orion-stream-tv.github.io/site-de-streaming/`
 
 `orion-stream-tv` est un **nom de compte GitHub** (pas un domaine : il n'y a pas de `.com`
 à la fin). Il a été vérifié comme libre : `GET /users/orion-stream-tv` → 404 et la page
