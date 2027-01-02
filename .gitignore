@@ -16,3 +16,6 @@ npm-debug.log*
 
 # Captures d'écran de verification (ne pas versionner : elles grossissent le depot).
 captures/
+
+# Copie téléchargeable produite par npm run paquet (contient les images publiées).
+sortie/

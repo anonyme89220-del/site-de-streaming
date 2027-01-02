@@ -33,7 +33,8 @@
     "perf:lcp": "node scripts/lcp.mjs",
     "test:raccord": "node scripts/raccord.mjs",
     "test:routes": "node scripts/routes.mjs",
-    "paquet": "node scripts/paqueter.mjs"
+    "paquet": "node scripts/paqueter.mjs",
+    "test:domaine": "node scripts/domaine.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
