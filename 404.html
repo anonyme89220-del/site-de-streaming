@@ -5,14 +5,35 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ORION</title>
     <script>
-      /* GitHub Pages renvoie ce fichier pour toute route inconnue :
-         on réinjecte le chemin demandé dans l'URL de la SPA. */
+      /* GitHub Pages — et tout serveur statique sans repli SPA — renvoie ce fichier
+         pour une route inconnue : /films, /maj-galerie, /reprendre… Il vit dans
+         public/404.html, donc le build le recopie dans dist/ et la copie
+         téléchargée par l'utilisateur l'a aussi.
+
+         Il faut retrouver où le site est posé (racine d'un domaine, ou
+         /nom-du-depot sur GitHub Pages) puis rendre le chemin demandé à
+         l'application. La profondeur du chemin est variable, alors on cherche le
+         premier segment qui est une route de l'application : ce qui précède est le
+         pied du site. La liste ROUTES doit rester alignée avec KNOWN_ROUTES de
+         src/lib/site.js — un test le vérifie à chaque npm run check. */
       (function () {
-        var seg = location.pathname.split('/').filter(Boolean);
-        var base = location.hostname.endsWith('github.io') && seg.length ? '/' + seg[0] : '';
-        var path = location.pathname.slice(base.length) || '/';
+        var ROUTES = ['films', 'series', 'tv', 'sagas', 'recherche', 'ma-liste', 'title',
+          'watch', 'profils', 'extraits', 'plateforme', 'galerie', 'maj-galerie', 'reprendre'];
+
+        // Deux garde-fous contre la boucle de redirection : une image manquante
+        // (nom de fichier avec extension) ne doit pas être renvoyée vers l'app, et
+        // un URL déjà repassée par ici ne doit pas y revenir.
+        if (location.search.indexOf('orion_path=') !== -1) return;
+        var segments = location.pathname.split('/').filter(Boolean);
+        var dernier = segments[segments.length - 1] || '';
+        if (/\.[a-z0-9]{2,5}$/i.test(dernier)) return;
+
+        var i = 0;
+        while (i < segments.length && ROUTES.indexOf(segments[i]) === -1) i += 1;
+        var base = i ? '/' + segments.slice(0, i).join('/') : '';
+        var chemin = '/' + segments.slice(i).join('/');
         location.replace(base + '/index.html?orion_path=' +
-          encodeURIComponent(path + location.search + location.hash));
+          encodeURIComponent(chemin + location.search + location.hash));
       })();
     </script>
   </head>
