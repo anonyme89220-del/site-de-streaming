@@ -5,18 +5,30 @@
  * racine d'un domaine que sous https://user.github.io/<repo>/. Une URL absolue
  * « /avatars/x.webp » casserait donc le site de projet — d'où assetUrl().
  */
-export const KNOWN_ROUTES = ['films', 'series', 'tv', 'sagas', 'recherche', 'ma-liste', 'title', 'watch', 'profils', 'extraits', 'plateforme', 'galerie', 'maj-galerie'];
+// Toutes les routes de premier niveau déclarées dans App.jsx — la suite
+// `test:routes` vérifie qu'aucune ne manque : « /reprendre » y figurait pas, et
+// sous une URL directe le site croyait alors entrer dans un dossier.
+export const KNOWN_ROUTES = ['films', 'series', 'tv', 'sagas', 'recherche', 'ma-liste', 'title', 'watch', 'profils', 'extraits', 'plateforme', 'galerie', 'maj-galerie', 'reprendre'];
 
 let cached = null;
 
-/** Préfixe du site (« /site-de-streaming/ » sur Pages, « / » sinon). */
+/**
+ * Préfixe du site (« /site-de-streaming/ » sur Pages, « / » à la racine d'un
+ * domaine, « /mon-dossier/ » sur un serveur local ou une clé USB).
+ *
+ * La règle ne dépend plus de l'hébergeur : le premier segment du chemin est un
+ * préfixe dès l'instant que ce n'est pas une route du site. Comme ça, une copie
+ * téléchargée fonctionne posée où elle veut, et non seulement sur GitHub.
+ */
 export function assetBase() {
   if (cached) return cached;
   // Rendu serveur (node) : pas de window — le site est servi depuis la racine.
   if (typeof window === 'undefined' || !window.location) return '/';
   const seg = window.location.pathname.split('/').filter(Boolean);
-  const onProjectPage = window.location.hostname.endsWith('github.io') && seg.length > 0 && !KNOWN_ROUTES.includes(seg[0]);
-  cached = onProjectPage ? `/${seg[0]}/` : '/';
+  // « /mon-dossier/index.html » est un fichier, pas un préfixe : on l'ignore,
+  // sinon le site chercherait ses assets sous /index.html/.
+  if (seg.length && /\.html?$/i.test(seg[seg.length - 1])) seg.pop();
+  cached = seg.length > 0 && !KNOWN_ROUTES.includes(seg[0]) ? `/${seg[0]}/` : '/';
   return cached;
 }
 

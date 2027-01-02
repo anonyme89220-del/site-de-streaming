@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "npm run build && node scripts/preview-server.mjs 4173",
     "smoke": "esbuild scripts/smoke.jsx --bundle --platform=node --format=cjs --jsx=automatic --packages=external --outfile=.test/smoke.run.cjs --log-level=error && node .test/smoke.run.cjs",
-    "check": "npm run lint && npm run build && npm run hooks && npm run smoke && npm run test:ui && npm run test:app && npm run boot && npm run test:gallery && npm run test:galerie:cache && npm run test:galerie:classement && npm run test:tv && npm run test:reprendre && npm run test:decor && npm run test:raccord",
+    "check": "npm run lint && npm run build && npm run hooks && npm run smoke && npm run test:ui && npm run test:app && npm run boot && npm run test:gallery && npm run test:galerie:cache && npm run test:galerie:classement && npm run test:tv && npm run test:reprendre && npm run test:decor && npm run test:raccord && npm run test:routes",
     "lint": "eslint src",
     "hooks": "node scripts/hooks-audit.mjs",
     "test:ui": "esbuild scripts/test-targets.jsx --bundle --platform=node --format=esm --jsx=automatic --packages=external --outfile=.test/targets.mjs --log-level=error && node scripts/interact.mjs",
@@ -31,7 +31,9 @@
     "shots:charte": "node scripts/design-shots.mjs",
     "test:decor": "node scripts/decor.mjs",
     "perf:lcp": "node scripts/lcp.mjs",
-    "test:raccord": "node scripts/raccord.mjs"
+    "test:raccord": "node scripts/raccord.mjs",
+    "test:routes": "node scripts/routes.mjs",
+    "paquet": "node scripts/paqueter.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
