@@ -73,7 +73,9 @@ export default function Hero({ slides = [], genres = [] }) {
             className="hero-bg"
             src={bg}
             srcSet={FONDS.map((t) => `${backdrop(slide.backdrop_path, t)} ${t.slice(1)}w`).join(', ')}
-            sizes="100vw"
+            /* Taille annoncée plafonnée : derrière le voile, w1280 suffit, et c'est
+               ~140 Ko de moins sur une liaison lente. */
+            sizes="min(100vw, 1280px)"
             alt=""
             aria-hidden="true"
             decoding="async"

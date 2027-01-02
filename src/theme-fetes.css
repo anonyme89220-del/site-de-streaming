@@ -454,3 +454,13 @@
   .barre, .dock, .av-modal, .notice { backdrop-filter: none; background: #0a0b11; }
   .app-shell::before, .app-shell::after { opacity: .4; }
 }
+
+/* —————————————————————————————— rendu à la demande ——————————————————————————————
+   Les rangées hors écran ne sont ni mises en page ni peintes, et leurs affiches
+   ne sont demandées que quand elles approchent du bord : c'est ce qui reste
+   supportable sur une box TV ou une 4G, où l'accueil pèse plus de 2 Mo.
+   `contain-intrinsic-size` garde la hauteur de defillement credibles. */
+#rows > section:not(:nth-child(-n+2)) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 430px;
+}
