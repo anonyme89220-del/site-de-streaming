@@ -464,3 +464,13 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 430px;
 }
+
+/* ——————————————————— raccord sombre sous le bandeau ———————————————————
+   Le bandeau haut garde une bordure basse transparente (le filet au défilement
+   doit pouvoir apparaître sans faire sauter la mise en page). Son fond est un
+   dégradé qui s'éteint en totalement transparent, et `background-clip` vaut
+   border-box par défaut : le dégradé peint donc aussi la rangée de la bordure.
+   Cette rangée rendait un trait noir d'un pixel, posé sur l'image de la une.
+   On confine le fond à la boîte de contenu : plus de trait, la bordure garde sa
+   place, le filet au défilement est inchangé. */
+.site-header { background-clip: padding-box; -webkit-background-clip: padding-box; }
