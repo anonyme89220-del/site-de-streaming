@@ -20,6 +20,8 @@ REPO=""
 PAGES_BRANCH=""
 CNAME=""
 DRYRUN=0
+CONFIRME=0
+CONFIRME_FLAG=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --cname)
@@ -29,6 +31,18 @@ while [ "$#" -gt 0 ]; do
     --sans-envoi)
       DRYRUN=1
       shift
+      ;;
+    --je-confirme-le-domaine)
+      CONFIRME=1
+      CONFIRME_FLAG=1
+      shift
+      ;;
+    -*)
+      # Un option non reconnue était auparavant avalée en silence : c'est exactement
+      # comme ça qu'une simulation a publié son CNAME sur le site en ligne.
+      echo "✗ Option inconnue : $1" >&2
+      echo "  Attendu : [repo] [branche] [--cname domaine.tld] [--je-confirme-le-domaine] [--sans-envoi]" >&2
+      exit 2
       ;;
     *)
       if [ -z "$REPO" ]; then REPO="$1"; elif [ -z "$PAGES_BRANCH" ]; then PAGES_BRANCH="$1"; fi
@@ -40,6 +54,40 @@ REPO="${REPO:-site-de-streaming}"
 PAGES_BRANCH="${PAGES_BRANCH:-gh-pages}"
 # CNAME_DOMAINE=domaine.tld fonctionne aussi, pour les scripts.
 CNAME="${CNAME:-${CNAME_DOMAINE:-}}"
+CONFIRME=0
+[ "${DOMAINE_CONFIRME:-}" = "1" ] && CONFIRME=1
+# --je-confirme-le-domaine se lit dans la boucle ; on le signale ici par sécurité.
+if [ -n "$CNAME" ] && [ "${CONFIRME_FLAG:-0}" != "1" ] && [ "$DRYRUN" != "1" ]; then
+  # Un CNAME publié fait immédiatement basculer le site : GitHub renvoie un 301
+  # vers ce domaine pour CHAQUE adresse, y compris github.io. Si le domaine ne
+  # pointe pas encore sur Pages, le site est injoignable pour tout le monde —
+  # c'est arrivé le 2 janvier 2027. On n'y va que sur confirmation explicite,
+  # et seulement si le DNS répond déjà.
+  echo "✗ Refusé : « --cname $CNAME » sans confirmation." >&2
+  echo "  Un domaine déclaré fait basculer le site tout entier, redirections comprises." >&2
+  echo "  1) vérifiez le DNS :  node scripts/domaine.mjs $CNAME" >&2
+  echo "  2) relancez avec     :  --cname $CNAME --je-confirme-le-domaine" >&2
+  exit 3
+fi
+if [ -n "$CNAME" ] && [ "$DRYRUN" != "1" ]; then
+  resoudre() { python3 - "$1" <<'PYX'
+import socket, sys
+ips = {'185.199.108.153', '185.199.109.153', '185.199.110.153', '185.199.111.153'}
+try:
+    got = {a[4][0] for a in socket.getaddrinfo(sys.argv[1], None, socket.AF_INET)}
+except Exception as e:
+    print(f'IMPOSSIBLE ({e.__class__.__name__})'); sys.exit(0)
+print('OK' if got & ips else 'HORS GITHUB : ' + ', '.join(sorted(got)))
+PYX
+}
+  etat="$(resoudre "$CNAME")"
+  case "$etat" in
+    OK) echo "→ DNS vérifié : $CNAME pointe bien sur GitHub Pages." ;;
+    *)  echo "✗ Refusé : $CNAME ne pointe pas encore sur GitHub Pages ($etat)." >&2
+        echo "  Saisissez d'abord les enregistrements A chez l'acheteur du domaine." >&2
+        exit 3 ;;
+  esac
+fi
 SRC_BRANCH="$(git symbolic-ref --short HEAD)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
