@@ -26,6 +26,53 @@ check('et aucune route fantôme dans la liste', superflues.length === 0, superfl
 
 const iDos = process.argv.indexOf('--dossier');
 const SOURCE = iDos >= 0 ? process.argv[iDos + 1] : 'dist';
+console.log('\n【 Le deuil de secours (404.html) rend les liens directs 】');
+{
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../public/404.html', import.meta.url), 'utf8');
+  const script = src.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const run = new Function('location', script);
+  const rendre = (pathname, search = '', hash = '') => {
+    let rendu = null;
+    run({ pathname, search, hash, replace: (u) => { rendu = u; } });
+    return rendu;
+  };
+
+  // Le site posé dans un sous-dossier (GitHub Pages) : le pied de page est retrouvé
+  // tout seul, et le chemin demandé est rendu à l'application.
+  check('sous-dossier : /site-de-streaming/films',
+    rendre('/site-de-streaming/films') === '/site-de-streaming/index.html?orion_path=%2Ffilms',
+    rendre('/site-de-streaming/films') || 'rien');
+  check('sous-dossier : un chemin à deux niveaux est conservé',
+    rendre('/site-de-streaming/watch/x', '?id=1') ===
+      '/site-de-streaming/index.html?orion_path=%2Fwatch%2Fx%3Fid%3D1',
+    rendre('/site-de-streaming/watch/x', '?id=1') || 'rien');
+  // Racine d'un domaine : rien à retirer devant le chemin.
+  check('racine : /films', rendre('/films') === '/index.html?orion_path=%2Ffilms',
+    rendre('/films') || 'rien');
+  check('l’ancre de la page est gardée', rendre('/title', '', '#frag') !== null);
+
+  // Garde-fous anti-boucle : un fichier manquant, et une page déjà repassée par là.
+  check('un fichier manquant (.webp) ne relance pas la redirection',
+    rendre('/images/absent.webp') === null, rendre('/images/absent.webp') || 'ok');
+  check('une URL déjà repassée par le deuil ne boucle pas',
+    rendre('/index.html', '?orion_path=%2Ffilms') === null);
+
+  // La liste des routes du deuil doit suivre celle de l’application.
+  const { KNOWN_ROUTES } = await import('../src/lib/site.js');
+  const dansLeDeuil = script.match(/var ROUTES = \[([\s\S]*?)\];/)[1]
+    .split(',').map((x) => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+  const oublis = KNOWN_ROUTES.filter((r) => !dansLeDeuil.includes(r));
+  check('404.html connaît toutes les routes de l’app', oublis.length === 0, oublis.join(', '));
+
+  // Et il doit être dans le build : sinon la copie téléchargée n’a pas de repli.
+  try {
+    const dist = await readFile(new URL('../dist/404.html', import.meta.url), 'utf8');
+    check('le build contient bien 404.html', dist.includes('orion_path='));
+  } catch {
+    console.log('  ℹ dist/404.html absent — faire « npm run build » avant ce test');
+  }
+}
 console.log('\n【 Le compte GitHub n\'est plus recopié à la main 】');
 {
   const site = await import('./site.mjs');

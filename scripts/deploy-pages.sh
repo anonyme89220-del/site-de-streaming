@@ -105,7 +105,15 @@ else
   echo "→ Build déjà fait (ORION_DEJA_CONSTRUIT=1)."
 fi
 
-echo "→ 404.html (fallback SPA) + .nojekyll"
+# 404.html (repli SPA) : le fichier vit dans public/404.html et le build le recopie.
+# On ne le régénère ici que s'il manque (vieux build, dossier dist incomplet) — sinon
+# la branche publiée écraserait la version du dépôt à chaque envoi.
+if [ -f dist/404.html ]; then
+  echo "→ 404.html : repris du build (public/404.html)"
+else
+  echo "→ 404.html : absent du build, génération du repli de secours"
+fi
+if [ ! -f dist/404.html ]; then
 cat > dist/404.html <<'HTML'
 <!doctype html>
 <html lang="fr">
@@ -130,6 +138,7 @@ cat > dist/404.html <<'HTML'
   </body>
 </html>
 HTML
+fi
 touch dist/.nojekyll
 
 # Le fichier CNAME est ce que GitHub Pages lit pour servir le site sous un nom de
