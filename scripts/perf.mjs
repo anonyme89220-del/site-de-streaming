@@ -2,7 +2,8 @@
    Usage : node scripts/perf.mjs [base]                                       */
 import { chromium } from 'playwright';
 
-const BASE = process.argv[2] || 'https://anonyme89220-del.github.io/site-de-streaming/';
+import { siteUrl } from './site.mjs';
+const BASE = siteUrl(process.argv[2]);
 const REPOS = 7000;      // même temps de repos partout, sinon on compare des choses différentes
 const b = await chromium.launch();
 

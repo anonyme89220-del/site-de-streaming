@@ -26,6 +26,33 @@ check('et aucune route fantôme dans la liste', superflues.length === 0, superfl
 
 const iDos = process.argv.indexOf('--dossier');
 const SOURCE = iDos >= 0 ? process.argv[iDos + 1] : 'dist';
+console.log('\n【 Le compte GitHub n\'est plus recopié à la main 】');
+{
+  const site = await import('./site.mjs');
+  const { execFileSync } = await import('node:child_process');
+  const remote = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim();
+  check(`le nom vient du dépôt distant (${site.OWNER}/${site.REPO})`,
+    remote.includes(`${site.OWNER}/${site.REPO}`), remote);
+  check('l\'adresse du site est cohérente', site.SITE_URL === `https://${site.OWNER}.github.io/${site.REPO}/`
+    || site.SITE_URL === process.env.ORION_SITE, site.SITE_URL);
+
+  // Le code publié doit retrouver le compte tout seul : c'est ce qui fait qu'un
+  // renommage de compte ne casse pas la page /maj-galerie.
+  const cas = [
+    ['orion-stream-tv.github.io', '/site-de-streaming/maj-galerie', 'orion-stream-tv', 'site-de-streaming'],
+    ['anonyme89220-del.github.io', '/site-de-streaming/', 'anonyme89220-del', 'site-de-streaming'],
+    ['orion-stream.tv', '/', 'anonyme89220-del', 'site-de-streaming'],       // domaine perso → repli
+  ];
+  for (const [hote, chemin, proprietaire, depot] of cas) {
+    globalThis.window = { location: { hostname: hote, pathname: chemin } };
+    const m = await import(`../src/config.js?u=${Math.random()}`);
+    check(`  ${hote}${chemin} → ${proprietaire}`,
+      m.GALLERY.owner === proprietaire && m.GALLERY.repo === depot,
+      `obtenu ${m.GALLERY.owner}/${m.GALLERY.repo}`);
+  }
+  delete globalThis.window;
+}
+
 const COPIE = '.test/copie/site-orion';
 const PORTE = 8099;
 

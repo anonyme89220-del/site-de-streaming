@@ -13,6 +13,7 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { classifier, normaliser, PLATEFORMES, FRANCHISES } from '../src/data/franchises.js';
+import { SITE_URL } from './site.mjs';
 
 /** Clé stable : « Luffy 3 » et « luffy » comptent comme le même personnage. */
 export function cle(valeur) {
@@ -26,7 +27,7 @@ let manifeste;
 try {
   manifeste = JSON.parse(await readFile(source, 'utf8'));
 } catch {
-  const url = 'https://anonyme89220-del.github.io/site-de-streaming/data/gallery.json';
+  const url = new URL('data/gallery.json', SITE_URL).href;
   manifeste = await (await fetch(`${url}?x=${Date.now()}`, { cache: 'no-store' })).json();
 }
 

@@ -2,7 +2,8 @@
    Usage : node scripts/design-shots.mjs [base] [mot-de-passe]            */
 import { chromium } from 'playwright';
 
-const BASE = process.argv[2] || 'https://anonyme89220-del.github.io/site-de-streaming/';
+import { siteUrl } from './site.mjs';
+const BASE = siteUrl(process.argv[2]);
 const PASS = process.argv[3] || 'galerie-orion-2027';
 
 const AMORCE = () => {

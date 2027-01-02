@@ -1,3 +1,5 @@
+import { KNOWN_ROUTES } from './lib/site.js';
+
 /**
  * Configuration centralisée du site.
  * Les clés ci-dessous sont des clés publiques d'intégration (lecteur + catalogue).
@@ -109,9 +111,34 @@ export const SAGAS = [
  *              public, la vraie barrière est le jeton (scope « Contents »,
  *              un seul dépôt, jamais enregistré, révoquable).
  */
+/**
+ * Compte et dépôt qui hébergent le site.
+
+ * Sur une adresse « *.github.io », les deux se lisent dans l'URL : renommer le
+ * compte, ou changer le nom du dépôt, ne demande donc aucune retouche de code —
+ * la page /maj-galerie publie d'elle-même au bon endroit. Sur un nom de domaine
+ * personnel, l'URL ne dit rien : on retombe sur les valeurs ci-dessous, à mettre
+ * à jour en même temps que le réglage Pages.
+ */
+const COMTE_PAR_DEFAUT = 'anonyme89220-del';
+const DEPOT_PAR_DEFAUT = 'site-de-streaming';
+
+const heberge = () => {
+  if (typeof window === 'undefined' || !window.location) return null;
+  const hote = window.location.hostname || '';
+  if (!hote.endsWith('.github.io')) return null;
+  const seg = (window.location.pathname || '').split('/').filter(Boolean);
+  const dossier = seg.find((s) => !/\.html?$/i.test(s) && !KNOWN_ROUTES.includes(s));
+  return { owner: hote.slice(0, -'.github.io'.length), repo: dossier || null };
+};
+
+const heberge_ = heberge();
+export const GITHUB_ACCOUNT = (heberge_ && heberge_.owner) || COMTE_PAR_DEFAUT;
+export const GITHUB_REPO = (heberge_ && heberge_.repo) || DEPOT_PAR_DEFAUT;
+
 export const GALLERY = {
-  owner: 'anonyme89220-del',
-  repo: 'site-de-streaming',
+  owner: GITHUB_ACCOUNT,
+  repo: GITHUB_REPO,
   branch: 'gh-pages',
   folder: 'images',
   manifest: 'data/gallery.json',

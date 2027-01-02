@@ -16,6 +16,7 @@ import {
   chunk, commitFiles, fileToBase64, formatBytes, mergeManifest, normalizeImageUrl, parseUrlList, readRepoFile,
   repoSize, slugify, textToBase64,
 } from '../src/lib/gallery.js';
+import { OWNER as OWNER_SITE } from './site.mjs';
 
 let pass = 0;
 let fail = 0;
@@ -66,7 +67,7 @@ const token = process.env.GH_TOKEN || '';
 if (!token) {
   skip('aller-retour commit → relecture', 'GH_TOKEN absent (le test se joue avec GH_TOKEN=…)');
 } else {
-  const owner = 'anonyme89220-del';
+  const owner = OWNER_SITE;
   const repo = 'site-de-streaming';
   const api = `https://api.github.com/repos/${owner}/${repo}`;
   const hdr = (json) => ({

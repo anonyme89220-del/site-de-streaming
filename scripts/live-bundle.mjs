@@ -9,7 +9,8 @@
 import { JSDOM } from 'jsdom';
 import { writeFileSync } from 'node:fs';
 
-const ROOT = process.argv[2] || 'https://anonyme89220-del.github.io/site-de-streaming/';
+import { siteUrl } from './site.mjs';
+const ROOT = siteUrl(process.argv[2]);
 const ROUTE = process.argv[3] || '';            // ex. « tv », « tv/watch/tf1-fhd-b »
 const SITE = ROUTE ? `${ROOT}${ROUTE}?orion_path=/${ROUTE}` : ROOT;
 

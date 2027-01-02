@@ -14,7 +14,8 @@
  */
 import { chromium } from 'playwright';
 
-const BASE = process.argv[2] || 'https://anonyme89220-del.github.io/site-de-streaming/';
+import { siteUrl } from './site.mjs';
+const BASE = siteUrl(process.argv[2]);
 const SEED = () => {
   Object.defineProperty(navigator, 'deviceMemory', { get: () => 8, configurable: true });
   Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8, configurable: true });

@@ -6,16 +6,23 @@ import { promises as dns } from 'node:dns';
 import { chromium } from 'playwright';
 
 const SANS_DNS = process.argv.includes('--sans-dns');
-const DOMAINE = (process.argv[2] || '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
+let DOMAINE = (process.argv[2] || '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
+// Sans argument, on vérifie l'adresse actuelle du site : le test sert aussi de
+// contrôle rapide après un déploiement (et après un renommage de compte).
+{
+  const u = new URL(SITE_URL);
+  if (!DOMAINE || DOMAINE.startsWith('--')) DOMAINE = u.host + (u.pathname !== '/' ? u.pathname : '');
+}
 // Un hôte peut porter un chemin (« hôte.github.io/site-de-streaming ») : c'est le
 // cas du site avant l'achat d'un domaine, et cela permet de tester la chaîne.
 const HOST = DOMAINE.split('/')[0];
-const CHEMIN = DOMAINE.includes('/') ? `/${DOMAINE.split('/').slice(1).join('/')}` : '';
-const ANCIEN = 'anonyme89220-del.github.io/site-de-streaming';
+const CHEMIN = DOMAINE.includes('/') ? `/${DOMAINE.split('/').slice(1).join('/')}`.replace(/\/+$/, '') : '';
+import { PAGES_HOST, REPO, SITE_URL } from './site.mjs';
+const ANCIEN = `${PAGES_HOST}/${REPO}`;
 const IPS_PAGES = ['185.199.108.153', '185.199.109.153', '185.199.110.153', '185.199.111.153'];
 
 if (!DOMAINE) {
-  console.error('Usage : node scripts/domaine.mjs domaine.tld');
+  console.error('Usage : node scripts/domaine.mjs [domaine.tld] [--sans-dns]');
   process.exit(2);
 }
 
@@ -33,7 +40,7 @@ let adresses = [];
 if (SANS_DNS) { console.log('  ℹ pointage GitHub Pages non vérifié (--sans-dns)'); }
 try {
   if (SANS_DNS) throw { code: 'ignore' };
-  adresses = await dns.resolve4(DOMAINE);
+  adresses = await dns.resolve4(HOST);
   check(`le domaine répond (${adresses.join(', ')})`, adresses.length > 0);
   const bon = adresses.filter((a) => IPS_PAGES.includes(a));
   check('il pointe vers GitHub Pages', bon.length > 0,
@@ -45,7 +52,7 @@ try {
 }
 try {
   if (SANS_DNS) throw new Error('ignore');
-  const v6 = await dns.resolve6(DOMAINE).catch(() => []);
+  const v6 = await dns.resolve6(HOST).catch(() => []);
   console.log(`  ℹ IPv6 : ${v6.length ? v6.join(', ') : 'aucun AAAA (facultatif)'}`);
 } catch { /* pas d'IPv6, ou vérification court-circuitée */ }
 try {
@@ -129,6 +136,11 @@ console.log(`\n${ok} réussis, ${ko} échoués`);
 if (ko && !SANS_DNS) {
   console.log('\nSi le DNS est en défaut : les enregistrements A (185.199.108.153, .109, .110, .111)');
   console.log('vont chez l\'acheteur du domaine, pas chez GitHub. La propagation prend de 5 minutes à quelques heures.');
-  console.log('Ensuite : GITHUB_TOKEN=… bash scripts/deploy-pages.sh site-de-streaming gh-pages --cname ' + DOMAINE);
+  if (/\.github\.io(\/|$)/i.test(DOMAINE)) {
+    console.log('(Le nom testé est une adresse GitHub Pages : le DNS est déjà bon — un échec ici\n   viendrait du chemin ou de la branche publiée, pas du domaine.)');
+  } else {
+    console.log(`Ensuite : GITHUB_TOKEN=… bash scripts/deploy-pages.sh ${REPO} gh-pages --cname ${DOMAINE} --je-confirme-le-domaine`);
+    console.log('(sans --je-confirme-le-domaine, le déploiement refuse : le domaine doit déjà pointer)');
+  }
 }
 process.exit(ko ? 1 : 0);

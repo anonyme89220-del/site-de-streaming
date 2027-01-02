@@ -167,12 +167,30 @@ orion-stream/
 
 ## 🌐 Déploiement
 
-**En ligne :** https://anonyme89220-del.github.io/site-de-streaming/ (branche `gh-pages`,
-servie par GitHub Pages, activée et build `built` vérifié).
+**En ligne :** l'adresse GitHub Pages du dépôt (branche `gh-pages`). Elle se lit
+toute seule : `scripts/site.mjs` déduit `OWNER`/`REPO` du dépôt distant `origin`, et le
+site publié déduit le compte depuis l'URL du navigateur. **Renommer le compte GitHub ne
+donc rien casser ici** — il suffit de rebuilder.
+Adresse actuelle : https://anonyme89220-del.github.io/site-de-streaming/ .
+
+Renommer le compte (à faire dans github.com → Settings → Account → *Change username*) :
 
 ```bash
-GITHUB_TOKEN=ghp_xxx ./scripts/deploy-pages.sh site-de-streaming gh-pages
+npm run build                    # le bundle recalcule l'adresse depuis l'URL
+bash scripts/deploy-pages.sh site-de-streaming gh-pages --sans-envoi   # simulation
+bash scripts/deploy-pages.sh site-de-streaming gh-pages                # envoi réel
+node scripts/verify-live.mjs https://NOUVEAU-COMPTE.github.io/site-de-streaming/
 ```
+
+```bash
+GITHUB_TOKEN=ghp_xxx ./scripts/deploy-pages.sh site-de-streaming gh-pages      # sans domaine perso
+GITHUB_TOKEN=ghp_xxx ./scripts/deploy-pages.sh site-de-streaming gh-pages \
+     --cname orion-stream.tv --je-confirme-le-domaine                          # seulement si le DNS pointe déjà vers Pages
+```
+
+`--cname` refuse d'écrire quoi que ce soit si le domaine ne résout pas encore vers GitHub
+Pages (185.199.108.153 → .111.153) : un `CNAME` posé avant le DNS fait partir tout le site
+en 301 vers une adresse morte, et tous les liens directs avec lui.
 
 Le script fait `npm run build`, génère le `404.html` de repli SPA, publie `dist/` sur
 `gh-pages` (commit sauté si le build est identique) et active Pages si besoin.
